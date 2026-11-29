@@ -1,0 +1,87 @@
+safe_corridor_optimizer:
+  ros__parameters:
+
+    # =========================================================
+    # Vehicle geometry
+    # =========================================================
+
+    # 轴距 [m]
+    wheelbase: 0.68
+
+    # 整体长度 [m]
+    robot_length: 1.0
+
+    # 宽度 [m]
+    robot_width: 0.62
+
+    # 碰撞额外安全余量 [m]
+    collision_clearance: 0.05
+
+    # 最大转向角 [degree]
+    max_steer_deg: 30.0
+
+    # =========================================================
+    # OccupancyGrid
+    # =========================================================
+
+    # >= 此值视作障碍物
+    obstacle_threshold: 50
+
+    # -1 unknown 是否视作障碍物
+    unknown_is_obstacle: true
+
+    # =========================================================
+    # Path conversion
+    # =========================================================
+
+    # 建议 SmacPlanner2D 第一版设 true。
+    #
+    # 使用相邻点重新计算初始yaw，
+    # 最终点仍优先使用planner给出的orientation。
+    recompute_yaw_from_path: true
+
+    # =========================================================
+    # Safe corridor
+    # =========================================================
+
+    backend_resample_distance: 0.10
+
+    backend_corridor_max_distance: 1.20
+
+    backend_corridor_fast_step: 0.25
+
+    backend_corridor_fine_step: 0.05
+
+    backend_corridor_axis_aligned: true
+
+    # =========================================================
+    # Backend optimizer
+    # =========================================================
+
+    backend_max_iterations: 1
+
+    backend_ipopt_max_iterations: 200
+
+    backend_comfort_weight: 0.1
+
+    backend_constraint_penalty: 1000.0
+
+    backend_infeasibility_tolerance: 1.0e-6
+
+    backend_max_velocity: 1.0
+
+    backend_max_acceleration: 2.0
+
+    backend_ipopt_tol: 0.0001
+
+    # =========================================================
+    # CasADi backend
+    # =========================================================
+
+    # 如果casadi安装在系统Python：
+    backend_casadi_python: "python3"
+
+    # 建议 launch 中动态传绝对路径。
+    # 可以直接填写：
+    # /home/xxx/ws/install/.../casadi_backend.py
+    backend_casadi_script: ""

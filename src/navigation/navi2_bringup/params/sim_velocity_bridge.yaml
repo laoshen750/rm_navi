@@ -1,0 +1,12 @@
+ sim_velocity_bridge:
+    ros__parameters:
+      use_sim_time: true
+
+      input_topic: /cmd_vel_mpc
+      output_topic: /cmd_vel_chassis
+
+      world_frame: camera_init
+      base_frame: base_link
+
+      publish_rate: 50.0
+      command_timeout: 0.2

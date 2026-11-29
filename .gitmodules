@@ -1,0 +1,6 @@
+[submodule "small_gicp"]
+	path = small_gicp
+	url = https://github.com/koide3/small_gicp.git
+[submodule "vcpkg"]
+	path = vcpkg
+	url = https://github.com/microsoft/vcpkg

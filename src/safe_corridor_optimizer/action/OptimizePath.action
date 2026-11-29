@@ -1,0 +1,24 @@
+# 定义BT与安全走廊节点之间的接口
+
+# SmacPlanner2D / 其他全局规划器输出的原始路径
+nav_msgs/Path input_path
+---
+
+# 后端优化是否成功
+bool success
+
+# 优化后的路径
+nav_msgs/Path optimized_path
+
+# 可读信息，方便日志和调试
+string message
+---
+
+# 0.0 ~ 1.0
+float32 progress
+
+# 当前执行阶段，例如：
+# "preparing"
+# "optimizing"
+# "converting"
+string stage

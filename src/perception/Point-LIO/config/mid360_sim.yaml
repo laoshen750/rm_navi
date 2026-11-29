@@ -1,0 +1,84 @@
+/**:
+    ros__parameters:
+        use_sim_time: true
+        publish_base_link_tf_en: false  # base_link 由机器人 URDF 和 body -> dummy 连接
+        use_imu_as_input: False                             
+        prop_at_freq_of_imu: True
+        check_satu: True
+        init_map_size: 10
+        point_filter_num: 1              # Options: 4, 3
+        space_down_sample: True
+        filter_size_surf: 0.5            # Options: 0.5, 0.3, 0.2, 0.15, 0.1
+        filter_size_map: 0.5             # Options: 0.5, 0.3, 0.15, 0.1
+        ivox_nearby_type: 6              # Options: 0, 6, 18, 26
+        runtime_pos_log_enable: False    # 运行时统计总开关：IMU、状态和逐帧性能日志
+        runtime_log_path: "/tmp/point_lio_log"              
+
+        common:
+            lid_topic: "livox/lidar"
+            imu_topic: "livox/imu"
+            con_frame: False            # 是否把多帧雷达合并成一帧再处理                            
+            cut_frame: False            # 是否把一帧雷达切成多个子帧                
+            print_cloud_input_fps: False                    
+            cloud_input_fps_print_period: 1.0               
+            debug_pose_update_detail: False                 
+            debug_pose_update_detail_period: 1.0            
+            time_diff_lidar_to_imu: 0.0 # 雷达与IMU之间时间偏移（仿真都是用Gazebo，保持0）                
+
+        prior_pcd:
+            enable: False               # 是否加载先验点云地图作为初始地图
+            prior_pcd_map_path: ""
+            init_pose: [ 0.0, 0.0, 0.0 ]
+
+        preprocess:
+            lidar_type: 1                                  
+            scan_line: 4                # 雷达扫描线数，保持4
+            timestamp_unit: 3           # 点云的单位时间（3代表纳秒）
+            blind: 0.35                 # 盲区半径
+            blind_center_enable: True
+            blind_center: [ 0.0, 0.20, 0.0 ] # 中心盲区的中心坐标
+
+        mapping:
+            imu_en: True               # 融合IMU
+            extrinsic_est_en: False    # 是否在线估计IMU外参                    
+            imu_time_inte: 0.01        # IMU积分时间步长，和Gazebo IMU插件保持一致                    
+            lidar_time_inte: 0.1
+            satu_acc: 29.43              # 加速度饱和阈值                   
+            satu_gyro: 35.0            # 角速度饱和阈值     
+            acc_norm: 9.81             # 加速度，1.0就是以g为单位，现在采用标准物理学单位                     
+            lidar_meas_cov: 0.01       # LiDAR测量的协方差                   
+            acc_cov_output: 200.0      # IMU加速度作为测量的协方差（原500.0）
+            gyr_cov_output: 500.0      # IMU角速度作为测量的协方差（原1000.0)
+            b_acc_cov: 0.0001          # 加速度计偏置的随机游走协方差
+            b_gyr_cov: 0.0001          # 陀螺仪偏置的随机游走协方差
+            imu_meas_acc_cov: 0.01     # IMU加速度作为输入的协方差
+            imu_meas_omg_cov: 0.01     # IMU角速度作为输入的协方差
+            gyr_cov_input: 0.01        # 陀螺输入的过程噪声协方差                  
+            acc_cov_input: 0.1         # 加速度输入的过程噪声协方差
+            plane_thr: 0.1                   # 平面拟合的残差阈值            
+            pose_update_time_bin_ms: 2.0     # EKF批量更新的时间窗          
+            match_s: 81.0                    # 点云匹配时搜索的邻居数量
+            ivox_grid_resolution: 2.0        # iVox地图的块分辨率（m）
+            gravity: [ 0.0, 0.0, -9.810 ]    # 世界坐标系下的重力向量          
+            gravity_init: [ 0.0, 0.0, -9.810 ]   # 初始IMU体坐标系下重力方向           
+            extrinsic_T: [ 0.0, 0.0, 0.05 ]  # 雷达到IMU平移外参
+            extrinsic_R: [ 1.0, 0.0, 0.0,
+                           0.0, 1.0, 0.0,
+                           0.0, 0.0, 1.0 ]   # 雷达到IMU的旋转外参
+
+        # 里程计位姿（四元数: 位姿 + 姿态）
+        odometry:
+            publish_odometry_without_downsample: True
+            publish_frequency_hz: 100                        
+
+        # RViz调试用
+        publish:
+            path_en: True                                   
+            scan_publish_en: True                           
+            scan_bodyframe_pub_en: False                   
+            tf_send_en: True                                
+
+        pcd_save:           
+            pcd_save_en: False
+            accumulated_map_publish_hz: 1.0                 
+            interval: 3600   
