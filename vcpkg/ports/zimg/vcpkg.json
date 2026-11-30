@@ -1,7 +1,0 @@
-{
-  "name": "zimg",
-  "version": "3.0.6",
-  "description": "Scaling, colorspace conversion, and dithering library",
-  "homepage": "https://github.com/sekrit-twc/zimg",
-  "license": "WTFPL"
-}

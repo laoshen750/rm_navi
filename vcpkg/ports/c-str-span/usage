@@ -1,4 +1,0 @@
-c-str-span provides CMake targets:
-
-    find_package(c_str_span CONFIG REQUIRED)
-    target_link_libraries(main PRIVATE c_str_span)

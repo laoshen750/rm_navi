@@ -1,0 +1,31 @@
+<root main_tree_to_execute="AttackOutpostSubTree">
+  <BehaviorTree ID="AttackOutpostSubTree">
+    <Fallback>
+      <!-- 自动前哨攻击在开局后启用，并优先于通用40血撤退。 -->
+      <ReactiveSequence name="Priority1AutoOutpostAttack">
+        <CheckGameTimeWindow name="CheckAutoOutpostAttackWindow"
+                              min_remaining="0"
+                              max_remaining="420"
+                              require_game_started="false"
+                              branch="Priority1AutoOutpostAttack" />
+        <CheckOutpostAttackState name="CheckAutoOutpostAttackActive"
+                                  state="auto_attack"
+                                  ranch="Priority1AutoOutpostAttack" />
+    
+        <SetNavMode name="SetAutoOutpostResponseNavMode" mode="response" />
+        <SetCoordinate name="SetAutoEnemyOutpostGoal" goal="2" />
+        <NavigateToPoseAction name="NavigateAutoEnemyOutpost" />
+      </ReactiveSequence>
+
+      <!-- 前哨撤退策略 -->
+      <ReactiveSequence>
+        <CheckOutpostAttackState state="RETREAT" />
+      
+        <!-- 高血量直接前出占点 -->
+        <CheckHealth threshold="85" mode="high" />
+        <SetGoalPose goal_id="2" goal_pose="{goal_pose}" />
+        <AdaptedSendNav2Goal goal_pose="{goal_pose}" />
+      </ReactiveSequence> 
+    </Fallback>
+  </BehaviorTree>
+</root> 
