@@ -1,36 +1,37 @@
-# pragma once
+#pragma once
 
-#include "bt_manager/utils/nav_zone.hpp"
-#include <behaviortree_cpp_v3/blackboard.h>
+#include <memory>
+#include <string>
+
+#include <behaviortree_cpp_v3/behavior_tree.h>
 #include <behaviortree_cpp_v3/bt_factory.h>
-#include <cstdint>
-#include <geometry_msgs/msg/point.hpp>
-#include <geometry_msgs/msg/pose.hpp>
-#include <geometry_msgs/msg/twist.hpp>
 
-namespace rm_bt_decision{
-class Blackboard{
-private:
-    // 定义一个黑板变量
-    std::shared_ptr<BT::Blackboard> blackboard_;
+namespace rm_bt_decision {
 
+class BTManager
+{
 public:
-    Blackboard(){
-        blackboard_ = BT::Blackboard::create();
+  BTManager() = default;
+  ~BTManager() = default;
 
-        /*
-        下面就是blackboard_ -> set<T>(key, val)注册一些共享数据
-        blackboard本质存储任意类型的map
-        */
-    }
+  bool initialize(std::shared_ptr<BT::Blackboard> blackboard, const std::string & tree_root_dir);
 
-    template <typename T> 
-    void set(const std::string & key, const T & val){blackboard_-> set(key, val);}
+  void run(double frequency_hz = 10.0);
 
-    template <typename T> 
-    auto get(const std::string & key) { return blackboard_-> get<T>(key); }
+  void tickMainExactlyOnce();
+  void tickStanceExactlyOnce();
 
-    std::shared_ptr<BT::Blackboard> getBlackboard() { return blackboard_; }
+private:
+  void registerNodes();
+  bool loadTrees(const std::shared_ptr<BT::Blackboard> & blackboard);
+
+  BT::BehaviorTreeFactory factory_;
+  BT::Tree resource_tree_;
+  BT::Tree nav_tree_;
+  BT::Tree stance_tree_;
+
+  BT::Tree * main_tree_ = nullptr;
+  std::string tree_root_dir_;
 };
 
-}
+}  // namespace Sentry_BT

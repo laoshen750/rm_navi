@@ -1,9 +1,7 @@
 #pragma once
 
-// ROS2 Normal Libraries
 #include <rclcpp/rclcpp.hpp>
 
-// ROS2 Message Libraries
 #include <geometry_msgs/msg/pose.hpp>
 #include <geometry_msgs/msg/twist.hpp>
 #include <nav_msgs/msg/odometry.hpp>
@@ -12,23 +10,18 @@
 #include <memory>
 #include <mutex>
 
-// Custom Messages
 #include "rm_bt_interfaces/msg/robot_status.hpp"
 #include "rm_bt_interfaces/msg/game_status.hpp"
 
-// Project Headers
-#include "bt_manager/blackboard.hpp"
+#include "rm_bt_decision/blackboard.hpp"
 #include "rm_bt_decision/param_manager.hpp"
 
-namespace Sentry_BT {
+namespace rm_bt_decision {
 class ros_interface : public rclcpp::Node
 {
 private:
   rclcpp::Subscription<ros_interfaces::msg::TeamInformation>::SharedPtr team_info_sub;
   rclcpp::Subscription<ros_interfaces::msg::GameInfo>::SharedPtr game_info_sub;
-  rclcpp::Subscription<ros_interfaces::msg::RadarInfo>::SharedPtr radar_info_sub;
-  rclcpp::Subscription<ros_interfaces::msg::SentryInfoOffline>::SharedPtr sentry_offline_sub;
-  rclcpp::Subscription<ros_interfaces::msg::SentryInfoOnline>::SharedPtr sentry_online_sub;
 
   rclcpp::Publisher<ros_interfaces::msg::Behavior>::SharedPtr behavior_pub;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub;
@@ -36,7 +29,6 @@ private:
   rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_sub;
 
   rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_pub;
-  std::unique_ptr<AreaVisualizer> area_visualizer_;
 
   rclcpp::TimerBase::SharedPtr timer_;
   rclcpp::TimerBase::SharedPtr area_marker_timer_;
@@ -71,4 +63,4 @@ public:
   bool isTroughTunnel(const ros_interfaces::msg::MpcPositionCommand::SharedPtr msg,
     const std::array<Area_Square, 4> & tunnel_areas);
 };
-}  // namespace Sentry_BT
+}  // namespace rm_bt_decision

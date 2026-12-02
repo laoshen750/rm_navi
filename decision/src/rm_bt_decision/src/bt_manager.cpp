@@ -3,22 +3,9 @@
 加载XML树文件、提供tick执行接口
 */
 
-#include "bt_manager/bt_manager.hpp"
+#include "rm_bt_decision/bt_manager.hpp"
 
 #include <rclcpp/rclcpp.hpp>
-
-#include "bt_manager/action/auto_actions.hpp"
-#include "bt_manager/action/change_stance_action.hpp"
-#include "bt_manager/action/gimbal_action.hpp"
-#include "bt_manager/action/nav_action.hpp"
-#include "bt_manager/action/recovery_actions.hpp"
-#include "bt_manager/action/resource_actions.hpp"
-#include "bt_manager/action/tactical_action.hpp"
-#include "bt_manager/condition/auto_conditions.hpp"
-#include "bt_manager/condition/change_stance_condition.hpp"
-#include "bt_manager/condition/gimbal_condition.hpp"
-#include "bt_manager/condition/resource_conditions.hpp"
-#include "bt_manager/condition/tactical_condition.hpp"
 
 namespace rm_bt_decision {
 namespace {
@@ -136,18 +123,13 @@ bool SentryBTManager::loadTrees(const std::shared_ptr<BT::Blackboard> & blackboa
 {
   try {
     const std::string nav_tree_xml = tree_root_dir_ + "/tree/nav_tree.xml";
-    const std::string gimbal_tree_xml = tree_root_dir_ + "/tree/gimbal_tree.xml";
     const std::string stance_tree_xml = tree_root_dir_ + "/tree/stance_tree.xml";
-    const std::string tactical_tree_xml = tree_root_dir_ + "/tree/tactical_tree.xml";
     const std::string resource_tree_xml = tree_root_dir_ + "/tree/resource_tree.xml";
 
     resource_tree_ = factory_.createTreeFromFile(resource_tree_xml, blackboard);
     nav_tree_ = factory_.createTreeFromFile(nav_tree_xml, blackboard);
-    gimbal_tree_ = factory_.createTreeFromFile(gimbal_tree_xml, blackboard);
     stance_tree_ = factory_.createTreeFromFile(stance_tree_xml, blackboard);
-    tactical_tree_ = factory_.createTreeFromFile(tactical_tree_xml, blackboard);
-
-    // Framework default: use nav tree as main tree.
+    
     main_tree_ = &nav_tree_;
   } catch (const std::exception & e) {
     std::cerr << "Error creating behavior tree: " << e.what() << std::endl;
@@ -171,11 +153,6 @@ void SentryBTManager::tickStanceExactlyOnce()
   tickTreeExactlyOnce(stance_tree_);
 }
 
-void SentryBTManager::tickTacticalExactlyOnce()
-{
-  tickTreeExactlyOnce(tactical_tree_);
-}
-
 void SentryBTManager::run(double frequency_hz)
 {
   if (frequency_hz <= 0.0) {
@@ -186,13 +163,11 @@ void SentryBTManager::run(double frequency_hz)
   while (rclcpp::ok()) {
     // Tick order: resource (exchange/revive) -> tactical (mode) -> nav -> stance -> gimbal
     tickTreeExactlyOnce(resource_tree_);
-    tickTreeExactlyOnce(tactical_tree_);
     tickMainExactlyOnce();
     tickTreeExactlyOnce(stance_tree_);
-    tickTreeExactlyOnce(gimbal_tree_);
 
     loop_rate.sleep();
   }
 }
 
-}  // namespace Sentry_BT
+}  // namespace rm_bt_decision

@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace Sentry_BT {
+namespace rm_bt_decision {
 
 ros_interface::ros_interface(std::shared_ptr<Blackboard> & blackboard_ptr)
 : Node("ros_interface_bt", rclcpp::NodeOptions()), blackboard_(blackboard_ptr)
@@ -534,10 +534,7 @@ bool ros_interface::isTroughTunnel(const ros_interfaces::msg::MpcPositionCommand
       }
     }
   }
-  // std::cout << "Current position: (" << current_point.x << ", " << current_point.y <<
-  // "),in_transform_zone: "
-  //           << in_transform_zone
-  //           << ", nearest_tunnel_idx: " << nearest_tunnel_idx << std::endl;
+ 
   blackboard_->set("current_in_tunnel", current_in_tunnel);
   blackboard_->set("in_transform_zone", in_transform_zone);
   blackboard_->set("nearest_tunnel_idx", nearest_tunnel_idx);
@@ -546,4 +543,4 @@ bool ros_interface::isTroughTunnel(const ros_interfaces::msg::MpcPositionCommand
   blackboard_->set("through_tunnel", through_tunnel_stable);
   return through_tunnel_stable;
 }
-}  // namespace Sentry_BT
+}  // namespace rm_bt_decision
