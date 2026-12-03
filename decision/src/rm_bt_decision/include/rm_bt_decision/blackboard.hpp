@@ -29,9 +29,11 @@ public:
     // blackboard_->set<ControlMode>("control_mode", ControlMode::AUTO);        // 控制模式
     // blackboard_->set("use_gyro_mode", false);                                // 小陀螺开关
     // blackboard_->set("gyro_vel", 80.0f);                                     // 小陀螺转速(rpm)
-    // blackboard_->set("current_in_tunnel", false);                            // 当前是否在隧道中
-    // blackboard_->set("tunnel_prepare_active", false);                        // 当前是否处于过洞准备场景
-    // blackboard_->set("tunnel_yaw_aligned", false);                           // 过洞航向是否已对齐
+    blackboard_->set("current_in_tunnel", false);                            // 当前是否在隧道中
+    blackboard_->set("tunnel_prepare_active", false);                        // 当前是否处于过洞准备场景
+    blackboard_->set("tunnel_yaw_aligned", false);                           // 过洞航向是否已对齐
+    blackboard_ ->set("last_tunnel_prapare_active", false);      // 上次tick是否准备过洞
+    blackboard_ ->set("time_accumalation", 0);                // 单次过洞累积时间
     // blackboard_->set("tunnel_align_active", false);                           // 是否请求底盘航向对齐
     // blackboard_->set("tunnel_align_angle_deg", 0.0f);                         // 底盘目标航向角(度)
     // blackboard_->set("tunnel_ready", false);                                 // 航向和升降机构是否均已就绪
@@ -43,8 +45,8 @@ public:
     // blackboard_->set<NavMode>("current_mode", NavMode::PATROL);                   // 当前模式
     // blackboard_->set("nav_goal", rm_bt_decision::Point2D{0.0, 0.0, 0.0});              // 当前导航目标
     // blackboard_->set("patrol_index", 0);                                          // 巡逻点索引
-    // blackboard_->set("through_tunnel", false);                                    // 是否通过隧道
-    // blackboard_->set("in_transform_zone", false);                                 // 是否在变形区
+    blackboard_->set("through_tunnel", false);                                    // 是否通过隧道
+    blackboard_->set("in_transform_zone", false);                                 // 是否在变形区
     // blackboard_->set("nearest_tunnel_idx", -1);                                   // 最近隧道索引
     // blackboard_->set("cmd_vel", geometry_msgs::msg::Twist());                     // 速度指令
     // blackboard_->set("tunnel_escape_active", false);                              // 隧道逃逸速度接管

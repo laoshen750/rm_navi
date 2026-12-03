@@ -1,4 +1,4 @@
-#include "rm_bt_decision/action/update_outpost_attack_state.hpp"
+#include "rm_bt_decision/condition/update_outpost_attack_state.hpp"
 #include "rm_bt_decision/blackboard.hpp"
 #include "rm_bt_decision/utils/nav_zone.hpp"
 #include <iostream>
