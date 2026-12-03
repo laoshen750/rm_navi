@@ -5,6 +5,8 @@
 "outpost_attack_active" 是否处于攻击前哨站状态
 
 "game_status" 比赛阶段（0为未开始、1为第一局...)
+
+本节点只更新状态，
 */
 #pragma once
 

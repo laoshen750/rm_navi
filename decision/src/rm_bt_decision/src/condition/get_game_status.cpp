@@ -96,5 +96,5 @@ BT::NodeStatus GetGameStatus::tick() {
 }  // namespace rm_bt_decision
 
 BT_REGISTER_NODES(factory) {
-  factory.registerNodeType<rm_bt_decision::AttackStrategy>("AttackStrategy");
+  factory.registerNodeType<rm_bt_decision::GetGameStatus>("GetGameStatus");
 } 

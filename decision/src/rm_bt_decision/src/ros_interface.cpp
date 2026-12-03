@@ -151,8 +151,8 @@ ros_interface::ros_interface(std::shared_ptr<Blackboard> & blackboard_ptr)
 void ros_interface::teamInfoCallback(const ros_interfaces::msg::TeamInformation::SharedPtr msg)
 {
   // 提取基地和前哨站血量
-  blackboard_->set<int>("home_health", static_cast<int>(msg->base_hp));
-  blackboard_->set<int>("own_outpost_health", static_cast<int>(msg->outpost_hp));
+  blackboard_->set<int>("own_base_hp", static_cast<int>(msg->base_hp));
+  blackboard_->set<int>("own_outpost_hp", static_cast<int>(msg->outpost_hp));
 
   // 处理队友信息
   ros_interfaces::msg::TeamInformation team_info = *msg;
@@ -335,7 +335,7 @@ void ros_interface::sentryOnlineCallback(const ros_interfaces::msg::SentryInfoOn
 {
   // 存储哨兵在线状态信息
   blackboard_->set<float>("health", ((int)msg->self_health / 4));
-  blackboard_->set<int>("bullets_remaining", static_cast<int>(msg->bullets_remaining));
+  blackboard_->set<int>("ammo_remaining", static_cast<int>(msg->bullets_remaining));
   blackboard_->set<int>("cooling_value", static_cast<int>(msg->cooling_value));
   blackboard_->set<int>("heat_limit", static_cast<int>(msg->heat_limit));
   blackboard_->set<int>("current_heat", static_cast<int>(msg->current_heat));

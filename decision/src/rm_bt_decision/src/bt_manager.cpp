@@ -17,7 +17,7 @@ inline void tickTreeExactlyOnce(BT::Tree & tree)
 }
 }  // namespace
 
-bool SentryBTManager::initialize(
+bool BTManager::initialize(
   std::shared_ptr<BT::Blackboard> blackboard, const std::string & tree_root_dir)
 {
   tree_root_dir_ = tree_root_dir;
@@ -25,7 +25,7 @@ bool SentryBTManager::initialize(
   return loadTrees(blackboard);
 }
 
-void SentryBTManager::registerNodes()
+void BTManager::registerNodes()
 {
   // nav + common
   factory_.registerNodeType<CheckRetreatCondition>("CheckRetreatCondition");
@@ -119,7 +119,7 @@ void SentryBTManager::registerNodes()
   factory_.registerNodeType<ChangeTacticalAction>("ChangeTacticalAction");
 }
 
-bool SentryBTManager::loadTrees(const std::shared_ptr<BT::Blackboard> & blackboard)
+bool BTManager::loadTrees(const std::shared_ptr<BT::Blackboard> & blackboard)
 {
   try {
     const std::string nav_tree_xml = tree_root_dir_ + "/tree/nav_tree.xml";
@@ -139,7 +139,7 @@ bool SentryBTManager::loadTrees(const std::shared_ptr<BT::Blackboard> & blackboa
   return true;
 }
 
-void SentryBTManager::tickMainExactlyOnce()
+void BTManager::tickMainExactlyOnce()
 {
   if (main_tree_ == nullptr) {
     return;
@@ -148,12 +148,12 @@ void SentryBTManager::tickMainExactlyOnce()
   tickTreeExactlyOnce(*main_tree_);
 }
 
-void SentryBTManager::tickStanceExactlyOnce()
+void BTManager::tickStanceExactlyOnce()
 {
   tickTreeExactlyOnce(stance_tree_);
 }
 
-void SentryBTManager::run(double frequency_hz)
+void BTManager::run(double frequency_hz)
 {
   if (frequency_hz <= 0.0) {
     frequency_hz = 10.0;
@@ -164,7 +164,7 @@ void SentryBTManager::run(double frequency_hz)
     // Tick order: resource (exchange/revive) -> tactical (mode) -> nav -> stance -> gimbal
     tickTreeExactlyOnce(resource_tree_);
     tickMainExactlyOnce();
-    tickTreeExactlyOnce(stance_tree_);
+    tickTreeExactlyOnce(stance_tree_);/////
 
     loop_rate.sleep();
   }

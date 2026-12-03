@@ -20,12 +20,23 @@ BT::NodeStatus UpdateOutpostAttackState::tick(){
   try{
     int game_stage = config().blackboard.get("game_status");
     bool is_attack_active = config().blackboard.get("outpost_attack_active");
-    bool is_outpost_destroyde = config().blackboard.get("enemy_outpost_destroyed");
+    bool is_outpost_destroyed = config().blackboard.get("enemy_outpost_destroyed");
     int defend_active = config().blackboard.get("outpost_enhanced_defend_active");
   }catch(const std::exception e){
     RCLCPP_WARN(node_.get_logger(), );
   }
-  
+
+  // 判断状态
+  if(!is_attack_active){
+    return BT::NodeStatus::FAILURE;
+  }
+  if((game_stage != 0) || !is_outpost_destroyed) {
+    config().set<bool>("outpost_attack_active", false);
+    return BT::NodeStatus::FAILURE;
+  }
+
+  // 比赛开始、前哨存活且保持进攻状态则返回SUCCESS
+  return BT::NodeStatus::SUCCESS;
 }
 } // namespace rm_bt_decision
 
