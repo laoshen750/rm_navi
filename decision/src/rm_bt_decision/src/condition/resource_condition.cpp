@@ -9,7 +9,7 @@
 
 namespace rm_bt_decision {
 
-// ------------------- CheckCoinRemaining -------------------
+// ------------------- 判断金币是否达到阈值 -------------------
 CheckCoinRemaining::CheckCoinRemaining(const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
 {
@@ -37,7 +37,7 @@ BT::NodeStatus CheckCoinRemaining::tick()
   return active ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
-// ------------------- CheckEngagedSafeResponse -------------------
+// ------------------- 监测血量下降，受伤后进入冷却状态 -------------------
 CheckEngagedSafeResponse::CheckEngagedSafeResponse(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
@@ -107,7 +107,7 @@ BT::NodeStatus CheckEngagedSafeResponse::tick()
   return BT::NodeStatus::SUCCESS;
 }
 
-// ------------------- CheckRemoteExchangeCooldown -------------------
+// ------------------- 根据远程兑换成功次数和时间限制远程兑换触发频率 -------------------
 CheckRemoteExchangeCooldown::CheckRemoteExchangeCooldown(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
@@ -158,7 +158,7 @@ BT::NodeStatus CheckRemoteExchangeCooldown::tick()
   return in_cooldown ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
 }
 
-// ------------------- CheckNormalExchangeCooldown -------------------
+// ------------------- 限制普通兑换操作的触发频率 -------------------
 CheckNormalExchangeCooldown::CheckNormalExchangeCooldown(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
@@ -201,7 +201,7 @@ BT::NodeStatus CheckNormalExchangeCooldown::tick()
   return in_cooldown ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
 }
 
-// ------------------- CheckRemainingAmmoExchange -------------------
+// ------------------- 判断是否还有剩余弹药兑换次数 -------------------
 CheckRemainingAmmoExchange::CheckRemainingAmmoExchange(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
@@ -226,7 +226,7 @@ BT::NodeStatus CheckRemainingAmmoExchange::tick()
   return available ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
-// ------------------- CheckAttackFortHealthExchangeNeeded -------------------
+// ------------------- 判断是否处于攻堡兑血特殊状态 -------------------
 CheckAttackFortHealthExchangeNeeded::CheckAttackFortHealthExchangeNeeded(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
@@ -275,7 +275,7 @@ BT::NodeStatus CheckAttackFortHealthExchangeNeeded::tick()
   return needed ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
-// ------------------- CheckInZone -------------------
+// ------------------- 判断机器人当前位置是否在指定区域 -------------------
 CheckInZone::CheckInZone(const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
 {
@@ -322,7 +322,7 @@ BT::NodeStatus CheckInZone::tick()
   return in_zone ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
-// ------------------- CheckCanFreeResurrect -------------------
+// ------------------- 判断是否允许免费复活 -------------------
 CheckCanFreeResurrect::CheckCanFreeResurrect(const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
 {
@@ -340,7 +340,7 @@ BT::NodeStatus CheckCanFreeResurrect::tick()
   return can ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
-// ------------------- CheckEnergyActive -------------------
+// ------------------- 根据大小能量机关状态值判断是否满足能量条件 -------------------
 CheckEnergyActive::CheckEnergyActive(const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
 {
@@ -364,7 +364,7 @@ BT::NodeStatus CheckEnergyActive::tick()
   return active ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
-// ------------------- CheckCanActivateEnergy -------------------
+// ------------------- 是否允许激活能量机关 -------------------
 CheckCanActivateEnergy::CheckCanActivateEnergy(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)

@@ -1,3 +1,19 @@
+/*
+发送复活请求（免费与金币）
+发送远程买弹请求
+发送远程买血请求
+
+"can_free_resurrect"
+"coin_remaining"
+"instant_resurrect_cost"
+"remote_revive_request"
+"revive_request"
+"remote_ammo_exchange_count"
+"remote_ammo_request"
+"remote_health_exchange_count"
+"remote_health_request"
+*/
+
 #pragma once
 
 #include "rm_bt_decision/blackboard.hpp"
