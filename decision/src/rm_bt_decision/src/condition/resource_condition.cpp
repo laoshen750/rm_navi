@@ -1,7 +1,5 @@
-#include "rm_bt_decision/condition/resource_conditions.hpp"
-
+#include "rm_bt_decision/condition/resource_condition.hpp"
 #include "rm_bt_decision/utils/area.hpp"
-#include "rm_bt_decision/utils/log.hpp"
 #include "rm_bt_decision/utils/nav_zone.hpp"
 
 #include <geometry_msgs/msg/pose.hpp>
@@ -18,6 +16,7 @@ CheckCoinRemaining::CheckCoinRemaining(const std::string & name, const BT::NodeC
 BT::PortsList CheckCoinRemaining::providedPorts()
 {
   return {BT::InputPort<int>("threshold", 10, "Gold threshold"),
+    // 两种判断方式，大于等于、小于阈值
     BT::InputPort<std::string>("mode", "greater", "greater or less"),
     BT::InputPort<std::string>("branch", "", "Branch/sequence tag for logging")};
 }
@@ -31,9 +30,6 @@ BT::NodeStatus CheckCoinRemaining::tick()
   const int coin = blackboard->get<int>("coin_remaining");
 
   const bool active = (mode == "less") ? (coin < threshold) : (coin >= threshold);
-  std::ostringstream oss;
-  oss << "coin=" << coin << ", threshold=" << threshold << ", mode=" << mode;
-  detail::logTransition(detail::TreeKind::RESOURCE, "CheckCoinRemaining", active, oss.str(), branch);
   return active ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
@@ -46,6 +42,7 @@ CheckEngagedSafeResponse::CheckEngagedSafeResponse(
 
 BT::PortsList CheckEngagedSafeResponse::providedPorts()
 {
+  // 最起码5s不掉血才能解除冷却状态
   return {BT::InputPort<double>("stable_seconds", 5.0, "Cooldown after health drop"),
     BT::InputPort<int>("exit_mode", -1, "Mode to exit to on health drop"),
     BT::InputPort<std::string>("exit_blackboard_key", "", "Blackboard key to set on exit"),
@@ -63,13 +60,11 @@ BT::NodeStatus CheckEngagedSafeResponse::tick()
   const float health = blackboard->get<float>("health");
   const auto now = std::chrono::steady_clock::now();
 
-  // 首次 tick 仅记录基线血量，避免 last_health_(=FLT_MAX) 造成 health_dropped 恒为 true 的误触发。
+  // 首次 tick 仅记录基线血量不进行后续判断，避免 last_health_(=FLT_MAX) 造成 health_dropped 恒为 true 的误触发。
   if (!initialized_) {
     initialized_ = true;
     last_health_ = health;
     last_health_change_time_ = now;
-    detail::logTransition(
-      detail::TreeKind::RESOURCE, "CheckEngagedSafeResponse", true, "init baseline", branch);
     return BT::NodeStatus::SUCCESS;
   }
 
@@ -77,9 +72,11 @@ BT::NodeStatus CheckEngagedSafeResponse::tick()
   if (health_dropped) {
     last_health_change_time_ = now;
     if (exit_mode >= 0) {
+      // 配置了exit_mode时才会改变导航模式
       blackboard->set<NavMode>("current_mode", static_cast<NavMode>(exit_mode));
     }
     if (!exit_key.empty()) {
+      // 可以向行为树其他部分呢发出信号
       blackboard->set<bool>(exit_key, true);
     }
     cooldown_active_ = true;
@@ -87,14 +84,10 @@ BT::NodeStatus CheckEngagedSafeResponse::tick()
 
   last_health_ = health;
 
+  // 进入冷却期
   if (cooldown_active_) {
     const double stable_duration = std::chrono::duration<double>(now - last_health_change_time_).count();
     if (stable_duration < stable_seconds) {
-      std::ostringstream oss;
-      oss << "cooldown active, stable_duration=" << stable_duration
-          << ", stable_seconds=" << stable_seconds;
-      detail::logTransition(
-        detail::TreeKind::RESOURCE, "CheckEngagedSafeResponse", false, oss.str(), branch);
       return BT::NodeStatus::FAILURE;
     }
     cooldown_active_ = false;
@@ -103,11 +96,12 @@ BT::NodeStatus CheckEngagedSafeResponse::tick()
   if (!exit_key.empty()) {
     blackboard->set<bool>(exit_key, false);
   }
-  detail::logTransition(detail::TreeKind::RESOURCE, "CheckEngagedSafeResponse", true, "safe", branch);
+
   return BT::NodeStatus::SUCCESS;
 }
 
 // ------------------- 根据远程兑换成功次数和时间限制远程兑换触发频率 -------------------
+// 这个节点返回SUCCESS才能兑换
 CheckRemoteExchangeCooldown::CheckRemoteExchangeCooldown(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
@@ -118,26 +112,28 @@ BT::PortsList CheckRemoteExchangeCooldown::providedPorts()
 {
   return {BT::InputPort<double>("cooldown_seconds", 6.0, "Cooldown after exchange"),
     BT::InputPort<std::string>(
-      "exchange_count_key", "remote_ammo_exchange_count", "Blackboard key for successful exchange count"),
-    BT::InputPort<std::string>("branch", "", "Branch/sequence tag for logging")};
+      "exchange_count_key", "remote_ammo_exchange_count", "Blackboard key for successful exchange count"),}
 }
 
 BT::NodeStatus CheckRemoteExchangeCooldown::tick()
 {
   auto blackboard = config().blackboard;
-  const std::string branch = getInput<std::string>("branch").value_or("");
   const double cooldown_seconds = getInput<double>("cooldown_seconds").value_or(6.0);
+  // 买弹或者买血
   const std::string exchange_count_key =
     getInput<std::string>("exchange_count_key").value_or("remote_ammo_exchange_count");
   const int current_count = blackboard->get<int>(exchange_count_key);
   const auto now = std::chrono::steady_clock::now();
 
+  // 初始化为非冷却状态
   if (!initialized_) {
     last_exchange_count_ = current_count;
     last_exchange_time_ = now - std::chrono::seconds(static_cast<long>(cooldown_seconds) +
-                                                     1);  // initialize to be out of cooldown
+                                                     1); 
     initialized_ = true;
   }
+
+  // 兑换次数增加，冷却时间重新计算
   if (current_count > last_exchange_count_) {
     last_exchange_count_ = current_count;
     last_exchange_time_ = now;
@@ -150,11 +146,6 @@ BT::NodeStatus CheckRemoteExchangeCooldown::tick()
     last_exchange_count_ = current_count;
     last_exchange_time_ = now;
   }
-  std::ostringstream oss;
-  oss << "exchange_count_key=" << exchange_count_key << ", exchange_count=" << current_count
-      << ", elapsed=" << elapsed << ", cooldown=" << cooldown_seconds;
-  detail::logTransition(
-    detail::TreeKind::RESOURCE, "CheckRemoteExchangeCooldown", !in_cooldown, oss.str(), branch);
   return in_cooldown ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
 }
 
@@ -173,7 +164,6 @@ BT::PortsList CheckNormalExchangeCooldown::providedPorts()
 
 BT::NodeStatus CheckNormalExchangeCooldown::tick()
 {
-  auto blackboard = config().blackboard;
   const std::string branch = getInput<std::string>("branch").value_or("");
   const double cooldown_seconds = getInput<double>("cooldown_seconds").value_or(1.5);
   const auto now = std::chrono::steady_clock::now();
@@ -192,12 +182,6 @@ BT::NodeStatus CheckNormalExchangeCooldown::tick()
   if (!in_cooldown) {
     last_exchange_time_ = now;
   }
-
-  std::ostringstream oss;
-  oss << "elapsed=" << elapsed << ", cooldown=" << cooldown_seconds;
-  detail::logTransition(
-    detail::TreeKind::RESOURCE, "CheckNormalExchangeCooldown", !in_cooldown, oss.str(), branch);
-
   return in_cooldown ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
 }
 
@@ -219,60 +203,8 @@ BT::NodeStatus CheckRemainingAmmoExchange::tick()
   const std::string branch = getInput<std::string>("branch").value_or("");
   const int remaining = blackboard->get<int>("remaining_ammo_exchange");
   const bool available = remaining > 0;
-  std::ostringstream oss;
-  oss << "remaining=" << remaining;
-  detail::logTransition(
-    detail::TreeKind::RESOURCE, "CheckRemainingAmmoExchange", available, oss.str(), branch);
+ 
   return available ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
-}
-
-// ------------------- 判断是否处于攻堡兑血特殊状态 -------------------
-CheckAttackFortHealthExchangeNeeded::CheckAttackFortHealthExchangeNeeded(
-  const std::string & name, const BT::NodeConfiguration & config)
-: BT::ConditionNode(name, config)
-{
-}
-
-BT::PortsList CheckAttackFortHealthExchangeNeeded::providedPorts()
-{
-  return {BT::InputPort<std::string>("branch", "", "Branch/sequence tag for logging")};
-}
-
-BT::NodeStatus CheckAttackFortHealthExchangeNeeded::tick()
-{
-  auto blackboard = config().blackboard;
-  const std::string branch = getInput<std::string>("branch").value_or("");
-
-  const auto tactical_mode = blackboard->get<TacticalMode>("tactical_mode");
-  const auto current_mode = blackboard->get<NavMode>("current_mode");
-  const int game_time_remaining = blackboard->get<int>("game_time_remaining");
-  const int game_status = blackboard->get<int>("game_status");
-  const int big_energy_status = blackboard->get<int>("big_energy_status");
-  const auto current_pose = blackboard->get<geometry_msgs::msg::Pose>("current_pose");
-  const Point2D point{current_pose.position.x, current_pose.position.y, 0.0};
-  const bool in_attack_transform_zone =
-    transform_zone[1].contains(point) || transform_zone[3].contains(point);
-  const bool attack_fort_window =
-    game_status == 4 && game_time_remaining >= 0 && game_time_remaining <= 120;
-  if (!attack_fort_window) {
-    requested_ = false;
-  }
-
-  const bool needed = attack_fort_window && tactical_mode == TacticalMode::OFFENSIVE &&
-                      current_mode == NavMode::RESPONSE && in_attack_transform_zone && !requested_;
-  if (needed) {
-    requested_ = true;
-  }
-
-  std::ostringstream oss;
-  oss << std::boolalpha << "tactical_mode=" << static_cast<int>(tactical_mode)
-      << ", current_mode=" << static_cast<int>(current_mode)
-      << ", game_time_remaining=" << game_time_remaining << ", game_status=" << game_status
-      << ", big_energy_status=" << big_energy_status
-      << ", in_attack_transform_zone=" << in_attack_transform_zone << ", requested=" << requested_;
-  detail::logTransition(
-    detail::TreeKind::RESOURCE, "CheckAttackFortHealthExchangeNeeded", needed, oss.str(), branch);
-  return needed ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
 // ------------------- 判断机器人当前位置是否在指定区域 -------------------
@@ -293,7 +225,6 @@ BT::PortsList CheckInZone::providedPorts()
 BT::NodeStatus CheckInZone::tick()
 {
   auto blackboard = config().blackboard;
-  const std::string branch = getInput<std::string>("branch").value_or("");
   const std::string zone_name = getInput<std::string>("zone_name").value_or("");
   const auto current_pose = blackboard->get<geometry_msgs::msg::Pose>("current_pose");
 
@@ -316,9 +247,6 @@ BT::NodeStatus CheckInZone::tick()
     in_zone = enemy_supply_zone.contains(point);
   }
 
-  std::ostringstream oss;
-  oss << "zone=" << zone_name;
-  detail::logTransition(detail::TreeKind::RESOURCE, "CheckInZone", in_zone, oss.str(), branch);
   return in_zone ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
@@ -354,17 +282,15 @@ BT::PortsList CheckEnergyActive::providedPorts()
 BT::NodeStatus CheckEnergyActive::tick()
 {
   auto blackboard = config().blackboard;
-  const std::string branch = getInput<std::string>("branch").value_or("");
   const int big_energy = blackboard->get<int>("big_energy_status");
   const int small_energy = blackboard->get<int>("small_energy_status");
   const bool active = big_energy == 0 || small_energy == 0 || big_energy == 2 || small_energy == 2;
-  std::ostringstream oss;
-  oss << "big_energy_status=" << big_energy << ", small_energy_status=" << small_energy;
-  detail::logTransition(detail::TreeKind::RESOURCE, "CheckEnergyActive", active, oss.str(), branch);
+  
   return active ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
 // ------------------- 是否允许激活能量机关 -------------------
+// 根据读入的黑板数据判断
 CheckCanActivateEnergy::CheckCanActivateEnergy(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)

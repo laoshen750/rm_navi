@@ -1,3 +1,25 @@
+/*
+resource树需要的condition节点
+
+"coin_remaining"
+"health"
+"current_mode"
+exit_key
+exchange_count_key
+"remaining_ammo_exchange"
+"current_pose"
+"can_activate_energy"
+"big_energy_status"
+"small_energy_status"
+“instant_resurrect_cost”
+"can_free_resurrect"
+"remote_health_ruquest"
+"remote_health_exchange_count"
+"remote_ammo_request"
+"remote_ammo_exchange_count
+"receive_request"
+*/
+
 #pragma once
 
 #include "rm_bt_decision/blackboard.hpp"
@@ -49,17 +71,6 @@ public:
   CheckRemainingAmmoExchange(const std::string & name, const BT::NodeConfiguration & config);
   static BT::PortsList providedPorts();
   BT::NodeStatus tick() override;
-};
-
-class CheckAttackFortHealthExchangeNeeded : public BT::ConditionNode
-{
-public:
-  CheckAttackFortHealthExchangeNeeded(const std::string & name, const BT::NodeConfiguration & config);
-  static BT::PortsList providedPorts();
-  BT::NodeStatus tick() override;
-
-private:
-  bool requested_ = false;
 };
 
 class CheckNormalExchangeCooldown : public BT::ConditionNode
