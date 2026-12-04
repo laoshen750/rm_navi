@@ -5,7 +5,8 @@
 #include <sstream>
 
 namespace rm_bt_decision {
-// ------------------- 是否应该撤退，何时撤退 -------------------
+// ------------------- 是否应该撤退，何时撤退，结束撤退返回FAILURE -------------------
+// 根据血量阈值、与导航模式（RETERAT时恢复阈值调整到PATROL，不是RETERAT低于阈值切换）
 CheckRetreatCondition::CheckRetreatCondition(const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
 {
@@ -23,7 +24,6 @@ BT::PortsList CheckRetreatCondition::providedPorts()
 BT::NodeStatus CheckRetreatCondition::tick()
 {
   auto blackboard = config().blackboard;
-  const std::string branch = getInput<std::string>("branch").value_or("");
   auto health_threshold_ = getInput<float>("health_threshold").value_or(50.0f);
   auto recovery_threshold_ = getInput<float>("recovery_threshold").value_or(50.0f);
 
@@ -44,16 +44,12 @@ BT::NodeStatus CheckRetreatCondition::tick()
   }
 
   const bool active = (result == BT::NodeStatus::SUCCESS);
-  std::ostringstream retreat_detail;
-  retreat_detail << "health=" << health << ", health_threshold=" << health_threshold_
-                 << ", recovery_threshold=" << recovery_threshold_ << ", current_mode=" << current_mode;
-  detail::logTransition(
-    detail::TreeKind::NAV, "CheckRetreatCondition", active, retreat_detail.str(), branch);
 
   return result;
 }
 
 // ------------------- 判断是否处于指定的比赛窗口 -------------------
+// 端口给出min_remaining和max_remaining两个阈值以及require_game_started="true"
 CheckGameTimeWindow::CheckGameTimeWindow(const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
 {
@@ -83,16 +79,11 @@ BT::NodeStatus CheckGameTimeWindow::tick()
   const bool in_window =
     game_started && game_time_remaining >= min_remaining && game_time_remaining <= max_remaining;
 
-  std::ostringstream oss;
-  oss << "game_time_remaining=" << game_time_remaining << ", min=" << min_remaining
-      << ", max=" << max_remaining << ", game_status=" << game_status
-      << ", require_game_started=" << require_game_started;
-  detail::logTransition(detail::TreeKind::NAV, "CheckGameTimeWindow", in_window, oss.str(), branch);
-
   return in_window ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
 // ------------------- 监测并记忆比赛最后两分钟内的大能量机关状态 -------------------
+// 只要最后两分钟大能量机关达到指定值，就记录成员变量energy_activated为true，返回SUCCESS
 CheckBigEnergyActive::CheckBigEnergyActive(const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
 {
@@ -125,17 +116,10 @@ BT::NodeStatus CheckBigEnergyActive::tick()
     active = energy_activated;
   }
 
-  std::ostringstream oss;
-  oss << "game_status=" << game_status << ", game_time_remaining=" << game_time_remaining
-      << ", in_last_two_minutes=" << in_last_two_minutes
-      << ", big_energy_status=" << big_energy_status << ", active_status=" << active_status
-      << ", energy_activated=" << energy_activated;
-  detail::logTransition(detail::TreeKind::NAV, "CheckBigEnergyActive", active, oss.str(), branch);
-
   return active ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
-// ------------------- 判断敌方前哨是否存在，并切换导航模式 -------------------
+// ------------------- 判断敌方前哨是否存在，并切换导航模式到RESPONSE -------------------
 CheckOutpostRemained::CheckOutpostRemained(const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
 {
@@ -149,16 +133,9 @@ BT::PortsList CheckOutpostRemained::providedPorts()
 BT::NodeStatus CheckOutpostRemained::tick()
 {
   auto blackboard = config().blackboard;
-  const std::string branch = getInput<std::string>("branch").value_or("");
 
   auto enemy_outpost_destroyed = blackboard->get<bool>("enemy_outpost_destroyed");
   const bool outpost_remained = !enemy_outpost_destroyed;
-
-  detail::logTransition(detail::TreeKind::NAV,
-    "CheckOutpostRemained",
-    outpost_remained,
-    outpost_remained ? "enemy outpost remained" : "enemy outpost destroyed",
-    branch);
 
   // 如果前哨站还在，切换到响应模式
   if (outpost_remained) {
@@ -170,6 +147,7 @@ BT::NodeStatus CheckOutpostRemained::tick()
 }
 
 // ------------------- 维护前哨自动攻击、撤退、结束等状态 -------------------
+// 只返回SUCCESS，实际上本身就是一个状态机，只有当前哨被打掉才失去作用
 UpdateOutpostAttackState::UpdateOutpostAttackState(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
@@ -193,13 +171,14 @@ BT::PortsList UpdateOutpostAttackState::providedPorts()
 BT::NodeStatus UpdateOutpostAttackState::tick()
 {
   auto blackboard = config().blackboard;
-  const std::string branch = getInput<std::string>("branch").value_or("");
   const float retreat_health_threshold =
     getInput<float>("retreat_health_threshold").value_or(25.0f);
   const float recovery_health_threshold =
     getInput<float>("recovery_health_threshold").value_or(90.0f);
+  // 撤退时增强防守阶段的持续时间
   const double enhanced_defend_seconds =
     getInput<double>("enhanced_defend_seconds").value_or(5.0);
+  // 自动攻击流程允许的最大撤退次数
   const int max_retreat_count = getInput<int>("max_retreat_count").value_or(3);
 
   const int game_status = blackboard->get<int>("game_status");
@@ -213,6 +192,7 @@ BT::NodeStatus UpdateOutpostAttackState::tick()
     game_status == 4 && previous_game_status_ != 4 && game_time_remaining >= 410;
   previous_game_status_ = game_status;
 
+  // 赛前重置条件
   if ((pregame_reset && !pregame_reset_done_) || new_match_started) {
     phase_ = Phase::WAITING;
     retreat_count_ = 0;
@@ -227,6 +207,7 @@ BT::NodeStatus UpdateOutpostAttackState::tick()
   bool enemy_outpost_destroyed = blackboard->get<bool>("enemy_outpost_destroyed");
 
   if (game_status == 4) {
+    // 由开局waiting状态转为自动进攻
     if (phase_ == Phase::WAITING) {
       if (enemy_outpost_health > 0 && !enemy_outpost_destroyed) {
         phase_ = Phase::AUTO_ATTACK;
@@ -235,9 +216,9 @@ BT::NodeStatus UpdateOutpostAttackState::tick()
         enemy_outpost_destroyed = true;
         phase_ = Phase::DONE;
       }
-    } else if (phase_ == Phase::AUTO_ATTACK) {
+    }// 由自动进攻转为撤退或者PATROL状态 
+    else if (phase_ == Phase::AUTO_ATTACK) {
       if (enemy_outpost_destroyed) {
-        // Preserve the existing B-key toggle: an external true stops automatic attack.
         phase_ = Phase::DONE;
       } else if (enemy_outpost_health <= 0) {
         blackboard->set<bool>("enemy_outpost_destroyed", true);
@@ -259,6 +240,7 @@ BT::NodeStatus UpdateOutpostAttackState::tick()
         std::chrono::duration<double>(now - retreat_start_time_).count();
       const bool defend_finished = retreat_elapsed >= enhanced_defend_seconds;
       const bool health_recovered = health >= recovery_health_threshold;
+      // 根据累积撤退时间和血量恢复状态判断是否可以回到进攻或者DONE状态
       if (defend_finished && health_recovered) {
         const bool auto_attack_finished = enemy_outpost_health <= 0 || enemy_outpost_destroyed ||
                                           retreat_count_ >= max_retreat_count;
@@ -299,18 +281,12 @@ BT::NodeStatus UpdateOutpostAttackState::tick()
   } else if (phase_ == Phase::DONE) {
     phase_name = "done";
   }
-  std::ostringstream oss;
-  oss << "phase=" << phase_name << ", self_health=" << health
-      << ", enemy_outpost_health=" << enemy_outpost_health
-      << ", retreat_count=" << retreat_count_
-      << ", enemy_outpost_destroyed=" << blackboard->get<bool>("enemy_outpost_destroyed");
-  detail::logTransition(
-    detail::TreeKind::NAV, "UpdateOutpostAttackState", retreat_active, oss.str(), branch);
-
+ 
   return BT::NodeStatus::SUCCESS;
 }
 
-// ------------------- CheckOutpostAttackState -------------------
+// ------------------- 检查当前前哨站策略状态 -------------------
+// 端口给出状态参数（比如auto_attack)，判断当前状态是否是给出的状态
 CheckOutpostAttackState::CheckOutpostAttackState(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
@@ -332,7 +308,6 @@ BT::NodeStatus CheckOutpostAttackState::tick()
   if (!state) {
     throw BT::RuntimeError("missing required input [state]: ", state.error());
   }
-  const std::string branch = getInput<std::string>("branch").value_or("");
 
   bool active = false;
   if (state.value() == "auto_attack") {
@@ -347,12 +322,11 @@ BT::NodeStatus CheckOutpostAttackState::tick()
     throw BT::RuntimeError("unsupported outpost attack state: ", state.value());
   }
 
-  detail::logTransition(
-    detail::TreeKind::NAV, "CheckOutpostAttackState", active, "state=" + state.value(), branch);
   return active ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
 // ------------------- 修改敌方前哨站状态标志 -------------------
+// 通过端口给出enemy_outpost_destroyed (bool)手动退出前哨站策略，修改发生时返回SUCCESS
 SetEnemyOutpostDestroyed::SetEnemyOutpostDestroyed(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
@@ -370,7 +344,6 @@ BT::PortsList SetEnemyOutpostDestroyed::providedPorts()
 BT::NodeStatus SetEnemyOutpostDestroyed::tick()
 {
   auto blackboard = config().blackboard;
-  const std::string branch = getInput<std::string>("branch").value_or("");
   const auto target_destroyed = getInput<bool>("enemy_outpost_destroyed");
   if (!target_destroyed) {
     throw BT::RuntimeError("missing required input [enemy_outpost_destroyed]: ", target_destroyed.error());
@@ -384,20 +357,16 @@ BT::NodeStatus SetEnemyOutpostDestroyed::tick()
       blackboard->set<NavMode>("current_mode", NavMode::PATROL);
     }
 
-    std::ostringstream oss;
-    oss << "enemy_outpost_destroyed " << enemy_outpost_destroyed << " -> " << target_destroyed.value()
-        << ", exit_outpost_mode=" << exit_outpost_mode;
-    detail::logTransition(detail::TreeKind::NAV, "SetEnemyOutpostDestroyed", true, oss.str(), branch);
     return BT::NodeStatus::SUCCESS;
   }
 
-  std::ostringstream oss;
-  oss << "enemy_outpost_destroyed already " << enemy_outpost_destroyed;
-  detail::logTransition(detail::TreeKind::NAV, "SetEnemyOutpostDestroyed", false, oss.str(), branch);
   return BT::NodeStatus::FAILURE;
 }
 
 // ------------------- 记录是否登上过高地，并控制高地备用策略 -------------------
+// （端口给出）默认时间阈值是340,根据两个黑板变量记录状态（是否启动高地备用策略，是否登上过高地）
+// 到时间阈值自动打开高地备用策略
+
 UpdateHighlandFallbackState::UpdateHighlandFallbackState(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
@@ -408,13 +377,11 @@ BT::PortsList UpdateHighlandFallbackState::providedPorts()
 {
   return {BT::InputPort<int>(
             "cutoff_remaining", 340, "Enable fallback at or below this remaining match time"),
-    BT::InputPort<std::string>("branch", "", "Branch/sequence tag for logging")};
 }
 
 BT::NodeStatus UpdateHighlandFallbackState::tick()
 {
   auto blackboard = config().blackboard;
-  const std::string branch = getInput<std::string>("branch").value_or("");
   const int cutoff_remaining = getInput<int>("cutoff_remaining").value_or(340);
   const int game_time_remaining = blackboard->get<int>("game_time_remaining");
   const int game_status = blackboard->get<int>("game_status");
@@ -422,9 +389,7 @@ BT::NodeStatus UpdateHighlandFallbackState::tick()
   bool highland_reached_once = blackboard->get<bool>("highland_reached_once");
   bool highland_fallback_active = blackboard->get<bool>("highland_fallback_active");
 
-  // Clear the per-match latch around the referee pregame-to-running transition. The
-  // remaining-time guard prevents a transient status change later in the match from
-  // releasing an already active fallback.
+
   const bool pregame_reset = game_status != 4 && game_time_remaining >= 410;
   const bool new_match_started =
     game_status == 4 && previous_game_status_ != 4 && game_time_remaining >= 410;
@@ -440,8 +405,6 @@ BT::NodeStatus UpdateHighlandFallbackState::tick()
     const auto current_pose = blackboard->get<geometry_msgs::msg::Pose>("current_pose");
     const Point2D current_point{current_pose.position.x, current_pose.position.y, 0.0};
 
-    // Check the current pose before the cutoff so entering the highland exactly at
-    // the boundary is recorded as a successful climb.
     if (!highland_reached_once && highland_zone.contains(current_point)) {
       highland_reached_once = true;
       blackboard->set<bool>("highland_reached_once", true);
@@ -449,28 +412,9 @@ BT::NodeStatus UpdateHighlandFallbackState::tick()
 
     if (!highland_reached_once && game_time_remaining <= cutoff_remaining) {
       highland_fallback_active = true;
-      blackboard->set<bool>("highland_fallback_active", true);
+      blackboard->set<bool>("highland_fallback_active", true);   // 备用策略启动
     }
   }
-
-  std::ostringstream reached_detail;
-  reached_detail << "game_status=" << game_status << ", game_time_remaining=" << game_time_remaining
-                 << ", cutoff_remaining=" << cutoff_remaining;
-  detail::logTransition(detail::TreeKind::NAV,
-    "HighlandReachedOnce",
-    highland_reached_once,
-    reached_detail.str(),
-    branch);
-
-  std::ostringstream fallback_detail;
-  fallback_detail << "game_status=" << game_status << ", game_time_remaining=" << game_time_remaining
-                  << ", cutoff_remaining=" << cutoff_remaining
-                  << ", highland_reached_once=" << highland_reached_once;
-  detail::logTransition(detail::TreeKind::NAV,
-    "HighlandFallbackActive",
-    highland_fallback_active,
-    fallback_detail.str(),
-    branch);
 
   return BT::NodeStatus::SUCCESS;
 }
@@ -493,11 +437,6 @@ BT::NodeStatus CheckHighlandFallbackActive::tick()
   const std::string branch = getInput<std::string>("branch").value_or("");
   const bool active = blackboard->get<bool>("highland_fallback_active");
 
-  detail::logTransition(detail::TreeKind::NAV,
-    "CheckHighlandFallbackActive",
-    active,
-    active ? "highland fallback enabled" : "highland fallback disabled",
-    branch);
   return active ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
@@ -526,7 +465,9 @@ BT::NodeStatus CheckOwnOutpostAlive::tick()
   return alive ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
-// ------------------- CheckOutpostSafeResponse -------------------
+// ------------------- 判断是否处于前哨站响应状态 -------------------
+// 冷静状态或者敌方前哨被推或不在响应状态返回FAILURE
+// 本节点不会改变PATROL的状态
 CheckOutpostSafeResponse::CheckOutpostSafeResponse(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
@@ -544,7 +485,6 @@ BT::PortsList CheckOutpostSafeResponse::providedPorts()
 BT::NodeStatus CheckOutpostSafeResponse::tick()
 {
   auto blackboard = config().blackboard;
-  const std::string branch = getInput<std::string>("branch").value_or("");
   const double stable_seconds = getInput<double>("stable_seconds").value_or(5.0);
   const bool require_response_mode = getInput<bool>("require_response_mode").value_or(false);
 
@@ -575,8 +515,6 @@ BT::NodeStatus CheckOutpostSafeResponse::tick()
   if (!outpost_remained) {
     cooldown_active_ = false;
     blackboard->set("outpost_safe_cooldown_active", false);
-    detail::logTransition(
-      detail::TreeKind::NAV, "CheckOutpostSafeResponse", false, "enemy outpost destroyed", branch);
     return BT::NodeStatus::FAILURE;
   }
 
@@ -584,13 +522,6 @@ BT::NodeStatus CheckOutpostSafeResponse::tick()
     const double stable_duration = std::chrono::duration<double>(now - last_health_change_time_).count();
     if (stable_duration < stable_seconds) {
       blackboard->set("outpost_safe_cooldown_active", true);
-      {
-        std::ostringstream safe_detail;
-        safe_detail << "cooldown active, stable_duration=" << stable_duration
-                    << ", stable_seconds=" << stable_seconds;
-        detail::logTransition(
-          detail::TreeKind::NAV, "CheckOutpostSafeResponse", false, safe_detail.str(), branch);
-      }
       return BT::NodeStatus::FAILURE;
     }
     cooldown_active_ = false;
@@ -598,14 +529,7 @@ BT::NodeStatus CheckOutpostSafeResponse::tick()
 
   blackboard->set("outpost_safe_cooldown_active", false);
   const bool active = require_response_mode ? (current_mode == static_cast<int>(NavMode::RESPONSE)) : true;
-  {
-    std::ostringstream safe_detail;
-    safe_detail << "health=" << health << ", current_mode=" << current_mode
-                << ", require_response_mode=" << require_response_mode
-                << ", cooldown_active=" << cooldown_active_;
-    detail::logTransition(
-      detail::TreeKind::NAV, "CheckOutpostSafeResponse", active, safe_detail.str(), branch);
-  }
+
   return active ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 

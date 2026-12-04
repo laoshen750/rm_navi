@@ -1,3 +1,10 @@
+/*
+"enemy_outpost_destroyed"
+"highland_fallback_active"
+"highland_reached_once"
+"outpost_safe_cooldown_active"
+*/
+
 #pragma once
 
 #include "rm_bt_decision/blackboard.hpp"
