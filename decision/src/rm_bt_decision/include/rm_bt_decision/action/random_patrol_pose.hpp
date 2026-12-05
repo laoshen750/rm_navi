@@ -1,3 +1,11 @@
+/*
+在三个目标点(通过端口传入）中选择巡逻姿态，时间超过阈值则换地
+只有当基地血量下限、目标姿态不够三个时执行失败
+
+"game_status"
+"goal_pose"
+*/
+
 #pragma once
 
 #include "behaviortree_cpp_v3/behavior_tree.h"
@@ -6,13 +14,13 @@
 #include <vector>
 #include <chrono>
 #include <memory>
+
 #include "rclcpp/rclcpp.hpp"
-#include "rm_bt_interfaces/msg/game_status.hpp"
+#include "behaviortree_cpp_v3/behavior_tree.h"
+
+#include "rm_bt_decision/blackboard.hpp"
 
 namespace rm_bt_decision {
-
-// 前向声明
-class ParameterManager;
 
 class RandomPatrolPose : public BT::SyncActionNode {
 public:
@@ -29,9 +37,7 @@ private:
    std::string cached_pose_;  // 缓存姿态
    int interval_sec_{8};   // 间隔秒数
    std::atomic<int32_t> own_base_hp_{2000}; 
-   rclcpp::Subscription<rm_bt_interfaces::msg::GameStatus>::SharedPtr sub_base_;
    rclcpp::Node::SharedPtr node_;  // 需要手动管理节点指针
-   std::shared_ptr<ParameterManager> param_manager_;
 };
 
 } // namespace rm_bt_decision 

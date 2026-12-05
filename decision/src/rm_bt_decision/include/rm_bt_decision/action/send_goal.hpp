@@ -1,12 +1,28 @@
-#ifndef RM_SENTRY_DECISION__SEND_GOAL_HPP_
-#define RM_SENTRY_DECISION__SEND_GOAL_HPP_
+/*
+从端口读入位置(key)，直接导航到该位置。
+这个节点需要考虑线程安全（tick线程与executor线程）：
+导航到A目标的生命周期被打断，调用OnHalted异步设置取消导航。
+下一次tick时（导航到B目标），取消导航的回调到达，节点会误以为目标B完成了。
 
-#include "behaviortree_cpp_v3/action_node.h"  // 使用v3专用头文件
-#include "rclcpp/rclcpp.hpp"
-#include "rclcpp_action/rclcpp_action.hpp"
-#include "geometry_msgs/msg/pose_stamped.hpp"
-#include "nav2_msgs/action/navigate_to_pose.hpp"
-#include <std_msgs/msg/bool.hpp>
+目前的一个问题是response还没到时就被halted的情况下，无法取消目标。
+*/
+
+#pragma once
+
+
+#include "behaviortree_cpp_v3/action_node.h"
+
+#include <rclcpp/rclcpp.hpp>
+#include <rclcpp_action/rclcpp_action.hpp>
+#include <nav2_msgs/action/navigate_to_pose.hpp>
+#include <geometry_msgs/msg/pose_stamped.hpp>
+
+#include <chrono>
+#include <cmath>
+#include <mutex>
+#include <string>
+
+#include "bt_rm_decision/blackboard.hpp"
 
 namespace rm_bt_decision
 {
@@ -14,15 +30,21 @@ namespace rm_bt_decision
 class SendGoalAction : public BT::StatefulActionNode  // 使用v3的状态节点
 {
 public:
+
+  using NavigateToPose = nav2_msgs::action::NavigateToPose;
+  using GoalHandleNav = rclcpp_action::ClientGoalHandle<NavigateToPose>;
+
     SendGoalAction(const std::string& name, 
                   const BT::NodeConfiguration& config);  // 使用标准构造函数
     
     static BT::PortsList providedPorts()
     {
         return {
-            BT::InputPort<std::string>("goal_pose"),
-            BT::InputPort<std::string>("action_name", "navigate_to_pose"),
-            BT::InputPort<int>("server_timeout", 5, "等待 action server 的秒数")
+            BT::InputPort<double>("x", "Target x in frame_id"),
+            BT::InputPort<double>("y", "Target y in frame_id"),
+            BT::InputPort<double>("max_time_s", 30.0, "Max duration before FAILURE"),
+            BT::InputPort<std::string>("frame_id", "map", "Target frame"),
+            BT::InputPort<double>("max_abs_coord", 50.0, "Reject |x| or |y| beyond this"),
         };
     }
 
@@ -31,16 +53,16 @@ public:
     void onHalted() override;
 
 private:
+    void cancelCurrentGoal();
     rclcpp::Node::SharedPtr node_;
-    rclcpp_action::Client<nav2_msgs::action::NavigateToPose>::SharedPtr action_client_;
-    rclcpp_action::ClientGoalHandle<nav2_msgs::action::NavigateToPose>::SharedPtr goal_handle_;
-    std::shared_future<rclcpp_action::ClientGoalHandle<nav2_msgs::action::NavigateToPose>::SharedPtr> future;
-    geometry_msgs::msg::PoseStamped parseGoalPose(const std::string& pose_str);
-    rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr nav_done_pub_;
-    // bool published_done_flag_ = false;   // 避免重复发布
-    std_msgs::msg::Bool msg;
+    rclcpp_action::Client<NavigateToPose>::SharedPtr action_client_;
+    std::string frame_id_ = "map";
+    std::chrono::steady_clock::time_point start_time_;
+    GoalHandleNav::SharedPtr goal_handle_;
+    bool goal_accepted_ = false;
+    bool goal_finished_ = false;
+    rclcpp_action::ResultCode result_code_ = rclcpp_action::ResultCode::UNKNOWN;
+    std::uint64_t generation_ = 0;
 };
 
-} // namespace rm_behavior_tree
-
-#endif
+} // namespace rm_bt_decision

@@ -1,7 +1,6 @@
-#include "rm_bt_decision/action/recovery_actions.hpp"
-
+#include "rm_bt_decision/action/recovery_action.hpp"
 #include "rm_bt_decision/utils/area.hpp"
-#include "rm_bt_decision/utils/log.hpp"
+
 
 #include <geometry_msgs/msg/twist.hpp>
 
@@ -26,7 +25,6 @@ BT::PortsList TunnelTimeoutBackoutAction::providedPorts()
 
 BT::NodeStatus TunnelTimeoutBackoutAction::onStart()
 {
-  // A pre-timeout FAILURE re-enters onStart on the next tree tick. Keep member timing intact.
   return onRunning();
 }
 
@@ -34,78 +32,70 @@ BT::NodeStatus TunnelTimeoutBackoutAction::onRunning()
 {
   const double timeout_s = getInput<double>("timeout_s").value_or(6.0);
   const double max_backout_s = getInput<double>("max_backout_s").value_or(12.0);
-  const std::string branch = getInput<std::string>("branch").value_or("");
 
   const auto now = std::chrono::steady_clock::now();
   const auto current_pose = config().blackboard->get<geometry_msgs::msg::Pose>("current_pose");
   const int tunnel_idx = findTunnelIndexByPose(current_pose);
 
+  // 不在任何隧道区域
   if (tunnel_idx < 0) {
     clearCmdVel();
+    // 后退逃逸成功
     if (active_backout_) {
-      geometry_msgs::msg::Twist stopped;
-      logState(false, active_tunnel_idx_,
-        std::chrono::duration<double>(now - entry_time_).count(), timeout_s, stopped,
-        "exit_tunnel", branch);
-      resetState();
       return BT::NodeStatus::SUCCESS;
     }
-    resetState();
-    geometry_msgs::msg::Twist stopped;
-    logState(false, -1, 0.0, timeout_s, stopped, "outside_tunnel", branch);
+
     return BT::NodeStatus::FAILURE;
   }
 
+  // 之前不在隧道或者当前隧道索引和记录的索引不同
   if (!was_in_tunnel_ || tunnel_idx != active_tunnel_idx_) {
     clearCmdVel();
     was_in_tunnel_ = true;
     active_backout_ = false;
     active_tunnel_idx_ = tunnel_idx;
     entry_time_ = now;
-    backout_start_time_ = {};
+    backout_start_time_ = {};      // 清空后退时间
     geometry_msgs::msg::Twist stopped;
-    logState(false, tunnel_idx, 0.0, timeout_s, stopped, "tunnel_entry_or_index_change", branch);
     return BT::NodeStatus::FAILURE;
   }
 
+  // 继续在隧道中停留
   const double duration = std::chrono::duration<double>(now - entry_time_).count();
   if (!active_backout_ && duration < timeout_s) {
     clearCmdVel();
     geometry_msgs::msg::Twist stopped;
-    logState(false, tunnel_idx, duration, timeout_s, stopped, "waiting_for_timeout", branch);
     return BT::NodeStatus::FAILURE;
   }
 
+  // 停留时间超过阈值，触发后退
   if (!active_backout_) {
     active_backout_ = true;
     backout_start_time_ = now;
   }
 
+  // 后退时间超过阈值，停止后退
   const double backout_duration =
     std::chrono::duration<double>(now - backout_start_time_).count();
   if (backout_duration > max_backout_s) {
     clearCmdVel();
     geometry_msgs::msg::Twist stopped;
-    logState(false, tunnel_idx, duration, timeout_s, stopped, "max_backout_s_exceeded", branch);
-    resetState();
     return BT::NodeStatus::FAILURE;
   }
 
+  // 计算后退速度
   const auto cmd_vel = computeBackoutVelocity(tunnel_idx);
   setTunnelEscapeCommand(true, cmd_vel);
-  logState(true, tunnel_idx, duration, timeout_s, cmd_vel, "active_backout", branch);
   return BT::NodeStatus::RUNNING;
 }
 
+// 中断逻辑是直接把速度置零
 void TunnelTimeoutBackoutAction::onHalted()
 {
-  const std::string branch = getInput<std::string>("branch").value_or("");
   const double timeout_s = getInput<double>("timeout_s").value_or(6.0);
   const int tunnel_idx = active_tunnel_idx_;
   clearCmdVel();
-  resetState();
   geometry_msgs::msg::Twist stopped;
-  logState(false, tunnel_idx, 0.0, timeout_s, stopped, "halted", branch);
 }
 
 int TunnelTimeoutBackoutAction::findTunnelIndexByPose(
@@ -136,6 +126,7 @@ geometry_msgs::msg::Twist TunnelTimeoutBackoutAction::computeBackoutVelocity(con
   return cmd_vel;
 }
 
+// 设置逃逸状态和逃逸速度
 void TunnelTimeoutBackoutAction::setTunnelEscapeCommand(
   const bool active,
   const geometry_msgs::msg::Twist & cmd_vel)
@@ -158,20 +149,6 @@ void TunnelTimeoutBackoutAction::resetState()
   active_tunnel_idx_ = -1;
   entry_time_ = {};
   backout_start_time_ = {};
-}
-
-void TunnelTimeoutBackoutAction::logState(const bool active, const int tunnel_idx,
-  const double duration, const double timeout_s, const geometry_msgs::msg::Twist & cmd_vel,
-  const std::string & reason, const std::string & branch) const
-{
-  std::ostringstream oss;
-  oss << std::boolalpha << "node=TunnelTimeoutBackoutAction"
-      << ", active=" << active << ", tunnel_idx=" << tunnel_idx << ", duration=" << duration
-      << ", timeout_s=" << timeout_s << ", active_backout=" << active_backout_
-      << ", cmd_vel=(" << cmd_vel.linear.x << ", " << cmd_vel.linear.y << ", "
-      << cmd_vel.angular.z << "), reason=" << reason << ", branch=" << branch;
-  detail::logTransition(
-    detail::TreeKind::RECOVERY, "TunnelTimeoutBackoutAction", active, oss.str(), branch);
 }
 
 }  // namespace rm_bt_decision

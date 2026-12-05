@@ -1,3 +1,12 @@
+/*
+实现机器人在隧道停留超时后执行后退逃逸，后退超过最大时长则失败
+
+"current_pose"
+"tunnel_escape_active"
+"tunnel_escape_cmd_vel"
+"cmd_vel"
+*/
+
 #pragma once
 
 #include <behaviortree_cpp_v3/action_node.h>

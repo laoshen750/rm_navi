@@ -1,203 +1,162 @@
-#include "rm_bt_decision/send_goal.hpp"
+#include "rm_bt_decision/action/send_goal.hpp"
 #include "behaviortree_cpp_v3/bt_factory.h"
 #include <sstream>
 #include <iomanip>
 
 namespace rm_bt_decision
 {
+using NavigateToPose = nav2_msgs::action::NavigateToPose;
+using GoalHandleNav = rclcpp_action::ClientGoalHandle<NavigateToPose>;
+
 SendGoalAction::SendGoalAction(
     const std::string& name, 
-    const BT::NodeConfiguration& config)
-  : BT::StatefulActionNode(name, config)
+    const BT::NodeConfiguration& config,
+    rclcpp::Node::SharedPtr node)
+  : BT::StatefulActionNode(name, config), node_(node)
 {
-    // 从blackboard获取ROS2节点
-    node_ = config.blackboard->get<rclcpp::Node::SharedPtr>("node");
-    if (!node_) {
-        throw std::runtime_error("Failed to get ROS node from blackboard");
-    }
-    
-    // 获取动作名称
-    std::string action_name;
-    if(!getInput("action_name", action_name)) {
-        action_name = "navigate_to_pose";
-    }
-    
-    // 创建动作客户端
-    action_client_ = rclcpp_action::create_client<nav2_msgs::action::NavigateToPose>(
-        node_, action_name);
-    nav_done_pub_ = node_->create_publisher<std_msgs::msg::Bool>("/navigation_done", 10);
-}
-
-geometry_msgs::msg::PoseStamped SendGoalAction::parseGoalPose(const std::string& pose_str)
-{
-    geometry_msgs::msg::PoseStamped pose;
-    std::stringstream ss(pose_str);
-    std::string token;
-    std::vector<std::string> tokens;
-    
-    while(std::getline(ss, token, ';')) {
-        // 去除可能的空白
-        if(!token.empty()){
-            tokens.push_back(token);
-        }
-    }
-
-    // 基本格式校验
-    if(tokens.size() != 7) {
-        throw std::runtime_error("goal_pose requires 7 semicolon-separated numeric fields, got " + std::to_string(tokens.size()));
-    }
-
-    try {
-        pose.pose.position.x = std::stod(tokens[0]);
-        pose.pose.position.y = std::stod(tokens[1]);
-        pose.pose.position.z = std::stod(tokens[2]);
-        pose.pose.orientation.x = std::stod(tokens[3]);
-        pose.pose.orientation.y = std::stod(tokens[4]);
-        pose.pose.orientation.z = std::stod(tokens[5]);
-        pose.pose.orientation.w = std::stod(tokens[6]);
-    } catch(const std::exception& e) {
-        throw std::runtime_error(std::string("Failed to parse goal_pose: ") + e.what());
-    }
-    
-    pose.header.frame_id = "map";
-    pose.header.stamp = node_->now();
-    return pose;
+    // 创建action客户端
+    action_client_ = rclcpp_action::create_client<NavigateToPose>(node_, "navigate_to_pose");
 }
 
 BT::NodeStatus SendGoalAction::onStart()
 {
-     msg.data = false;
-
-    for (int i = 0; i < 100; ++i) {
-        nav_done_pub_->publish(msg);
-        std::this_thread::sleep_for(std::chrono::milliseconds(5)); // 200 Hz
+     // ---------- 读端口 ----------
+    auto x_in = getInput<double>("x");
+    auto y_in = getInput<double>("y");
+    if (!x_in || !y_in) {
+      RCLCPP_ERROR(node_->get_logger(), "[%s] missing x or y port", name().c_str());
+      return BT::NodeStatus::FAILURE;
     }
-    RCLCPP_INFO(node_->get_logger(), "SendGoalAction started");
-    auto goal_pose = getInput<std::string>("goal_pose");
-    if(!goal_pose) {
-        RCLCPP_ERROR(node_->get_logger(), "Missing required input [goal_pose]");
-        return BT::NodeStatus::FAILURE;
-    }
-
-    // 添加空字符串检查
-    if(goal_pose.value().empty()) {
-        RCLCPP_ERROR(node_->get_logger(), "goal_pose is empty string");
-        return BT::NodeStatus::FAILURE;
-    }
-
-    auto goal = nav2_msgs::action::NavigateToPose::Goal();
-    try {
-        goal.pose = parseGoalPose(goal_pose.value());
-    } catch(const std::exception& e) {
-        RCLCPP_ERROR(node_->get_logger(), "Invalid goal_pose format: %s", e.what());
-        return BT::NodeStatus::FAILURE;
+    target_x_ = x_in.value();
+    target_y_ = y_in.value();
+    max_time_s_ = getInput<double>("max_time_s").value_or(30.0);
+    frame_id_ = getInput<std::string>("frame_id").value_or("map");
+    max_abs_coord_ = getInput<double>("max_abs_coord").value_or(50.0);
+    
+    // ----------- 检查action server ------
+    if (!action_client_->wait_for_action_server(std::chrono::seconds(2))) {
+      RCLCPP_ERROR(node_->get_logger(),
+        "[%s] navigate_to_pose action server not available", name().c_str());
+      return BT::NodeStatus::FAILURE;
     }
 
-    // 获取等待 action server 的超时时长 (秒)
-    int timeout_sec = 5;
-    getInput("server_timeout", timeout_sec);
+    // 构造目标
+    NavigateToPose::Goal goal;
+    goal.pose.header.frame_id = frame_id_;
+    goal.pose.header.stamp = node_->now();
+    goal.pose.pose.position.x = target_x_;
+    goal.pose.pose.position.y = target_y_;
+    goal.pose.pose.position.z = 0.0;
+    goal.pose.pose.orientation.w = 1.0;   // 默认朝向
 
-    if(!action_client_->wait_for_action_server(std::chrono::seconds(timeout_sec))) {
-        RCLCPP_ERROR(node_->get_logger(), "Action server not available after %d s", timeout_sec);
-        return BT::NodeStatus::FAILURE;
+    // 重置共享状态，递增 generation
+    std::uint64_t gen = 0;
+    {
+      std::lock_guard<std::mutex> lk(mutex_);
+      ++generation_;
+      gen = generation_;
+      goal_handle_.reset();
+      goal_accepted_ = false;
+      goal_finished_ = false;
+      result_code_ = rclcpp_action::ResultCode::UNKNOWN;
     }
 
-    auto send_goal_options = rclcpp_action::Client<nav2_msgs::action::NavigateToPose>::SendGoalOptions();
-    send_goal_options.feedback_callback = [this](rclcpp_action::ClientGoalHandle<nav2_msgs::action::NavigateToPose>::SharedPtr,
-                                                 const std::shared_ptr<const nav2_msgs::action::NavigateToPose::Feedback>& feedback) {
-        // 处理反馈信息
-        RCLCPP_INFO(node_->get_logger(), "Feedback: Distance remaining: %.2f", feedback->distance_remaining);
-    };
-    send_goal_options.result_callback = [this](const rclcpp_action::ClientGoalHandle<nav2_msgs::action::NavigateToPose>::WrappedResult& result) {
-        // 处理结果信息
-        if (result.code == rclcpp_action::ResultCode::SUCCEEDED) {
-            RCLCPP_INFO(node_->get_logger(), "Navigation succeeded!");
+    // 注册回调,捕获generation
+    auto options = rclcpp_action::Client<NavigateToPose>::SendGoalOptions();
 
-        } else if (result.code == rclcpp_action::ResultCode::CANCELED) {
-            RCLCPP_INFO(node_->get_logger(), "Navigation canceled!");
-
-        } else {
-            RCLCPP_INFO(node_->get_logger(), "Navigation failed!");
+    options.goal_response_callback =
+      [this, gen](const GoalHandleNav::SharedPtr & goal_handle) {
+        std::lock_guard<std::mutex> lk(mutex_);
+        if (gen != generation_) {
+          return;  // 其他线程改了数据
         }
-    };
+        if (!goal_handle) {
+          // 目标被拒绝：直接标记完成，onRunning 会返回 FAILURE
+          goal_accepted_ = false;
+          goal_finished_ = true;
+          result_code_ = rclcpp_action::ResultCode::ABORTED;
+          return;
+        }
+        goal_handle_ = goal_handle;
+        goal_accepted_ = true;
+      };
 
-     future = action_client_->async_send_goal(goal, send_goal_options);
+    options.result_callback =
+      [this, gen](const GoalHandleNav::WrappedResult & result) {
+        std::lock_guard<std::mutex> lk(mutex_);
+        if (gen != generation_) {
+          return; 
+        }
+        goal_finished_ = true;
+        result_code_ = result.code;
+      };
+
+    // 记录起点，发送目标
+    start_time_ = std::chrono::steady_clock::now();
+    action_client_->async_send_goal(goal, options);
+
+    RCLCPP_INFO(node_->get_logger(),
+      "[%s] navigating to (%f, %f) in %s, timeout %.1fs",
+      name().c_str(), target_x_, target_y_, frame_id_.c_str(), max_time_s_);
+
     return BT::NodeStatus::RUNNING;
 }
 
 BT::NodeStatus SendGoalAction::onRunning()
 {
-    
-   if (future.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
-        // 动作仍在进行中，或者 future 还未准备好
-        return BT::NodeStatus::RUNNING;
-    }
-    goal_handle_ = future.get();
-    if(!goal_handle_) {
-        RCLCPP_ERROR(node_->get_logger(), "No active goal handle");
-        return BT::NodeStatus::FAILURE;
+    // 超时检查
+    const auto now = std::chrono::steady_clock::now();
+    const double elapsed =
+      std::chrono::duration<double>(now - start_time_).count();
+    if (elapsed > max_time_s_) {
+      RCLCPP_WARN(node_->get_logger(),
+        "[%s] timeout after %.2fs (max %.1fs)", name().c_str(), elapsed, max_time_s_);
+      cancelCurrentGoal();
+      return BT::NodeStatus::FAILURE;
     }
 
-    auto status = goal_handle_->get_status();
-    switch(status) {
-        case action_msgs::msg::GoalStatus::STATUS_SUCCEEDED:
-            // RCLCPP_INFO(node_->get_logger(), "Navigation succeeded!");
-             msg.data = true;
+    // 检查导航结果
+     std::lock_guard<std::mutex> lk(mutex_);
+    if (goal_finished_) {
+      if (result_code_ == rclcpp_action::ResultCode::SUCCEEDED) {
+        RCLCPP_INFO(node_->get_logger(),
+          "[%s] reached goal in %.2fs", name().c_str(), elapsed);
+        return BT::NodeStatus::SUCCESS;
+      }
+      RCLCPP_WARN(node_->get_logger(),
+        "[%s] navigation failed (code=%d)", name().c_str(),
+        static_cast<int>(result_code_));
+      return BT::NodeStatus::FAILURE;
+    }
 
-    for (int i = 0; i < 100; ++i) {
-        nav_done_pub_->publish(msg);
-        std::this_thread::sleep_for(std::chrono::milliseconds(5)); // 200 Hz
-    }
-            return BT::NodeStatus::SUCCESS;
-        case action_msgs::msg::GoalStatus::STATUS_ABORTED:
-            // RCLCPP_ERROR(node_->get_logger(), "Navigation aborted");
-            return BT::NodeStatus::FAILURE;
-        case action_msgs::msg::GoalStatus::STATUS_CANCELED:
-            // RCLCPP_WARN(node_->get_logger(), "Navigation canceled");
-            return BT::NodeStatus::FAILURE;
-        default:
-            return BT::NodeStatus::RUNNING;
-    }
+    // 执行中或等待goal response
+    return BT::NodeStatus::RUNNING;
 }
 
 void SendGoalAction::onHalted()
 {
-    // 如果 future 已经完成但 goal_handle_ 为空，尝试获取一次
-    if(!goal_handle_ && future.valid() &&
-       future.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready)
+    cancelCurrentGoal();
+    std::lock_guard<std::mutex> lk(mutex_);
+    ++generation_;          // 让之后的迟到回调失效
+    goal_handle_.reset();
+    goal_accepted_ = false;
+    goal_finished_ = false;
+    result_code_ = rclcpp_action::ResultCode::UNKNOWN;
+    RCLCPP_WARN(node_->get_logger(), "[%s] halted, goal cancelled", name().c_str());
+}
+
+void SendGoalAction::cancelCurrentGoal(){
+     GoalHandleNav::SharedPtr handle;
     {
-        goal_handle_ = future.get();
+      std::lock_guard<std::mutex> lk(mutex_);
+      if (!goal_handle_ || !goal_accepted_ || goal_finished_) {
+        return;
+      }
+      handle = goal_handle_;
     }
-
-    if(goal_handle_) {
-        RCLCPP_INFO(node_->get_logger(), "Canceling navigation goal");
-        auto cancel_future = action_client_->async_cancel_goal(goal_handle_);
-
-        // 等待取消结果，最长 2 秒
-        if(cancel_future.wait_for(std::chrono::seconds(2)) == std::future_status::ready) {
-            auto resp = cancel_future.get();
-            RCLCPP_INFO(node_->get_logger(), "Cancel response code: %d", resp->return_code);
-        } else {
-            RCLCPP_WARN(node_->get_logger(), "Cancel request timed out");
-        }
-        goal_handle_.reset();
-    }
+    action_client_->async_cancel_goal(handle);
 }
 
-static BT::PortsList providedPorts() {
-    return {
-      BT::InputPort<uint16_t>("remain_time"),
-      BT::InputPort<uint16_t>("robot1_hp"),
-      BT::InputPort<uint16_t>("robot3_hp"),
-      BT::InputPort<uint16_t>("robot4_hp"),
-      /* 其他端口 … */
-    };
-}
+} // namespace rm_bt_decision
 
-} // namespace rm_behavior_tree
-
-// v3版本注册
-
-BT_REGISTER_NODES(factory) {
-    factory.registerNodeType<rm_bt_decision::SendGoalAction>("SendGoalAction");
-}
+// 需要在bt_manager中注册
