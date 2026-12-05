@@ -434,7 +434,6 @@ BT::PortsList CheckHighlandFallbackActive::providedPorts()
 BT::NodeStatus CheckHighlandFallbackActive::tick()
 {
   auto blackboard = config().blackboard;
-  const std::string branch = getInput<std::string>("branch").value_or("");
   const bool active = blackboard->get<bool>("highland_fallback_active");
 
   return active ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
@@ -550,14 +549,9 @@ BT::NodeStatus CheckAmmoLow::tick()
   auto blackboard = config().blackboard;
   const std::string branch = getInput<std::string>("branch").value_or("");
   const int threshold = getInput<int>("ammo_threshold").value_or(100);
-  const int ammo = blackboard->get<int>("bullets_remaining");
+  const int ammo = blackboard->get<int>("ammo_remaining");
   const bool low = ammo < threshold;
 
-  {
-    std::ostringstream ammo_detail;
-    ammo_detail << "ammo=" << ammo << ", threshold=" << threshold;
-    detail::logTransition(detail::TreeKind::NAV, "CheckAmmoLow", low, ammo_detail.str(), branch);
-  }
   return low ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
@@ -578,11 +572,7 @@ BT::NodeStatus CheckOwnFortIdle::tick()
   const std::string branch = getInput<std::string>("branch").value_or("");
   const int fort_status = blackboard->get<int>("fort_occupation_status");
   const bool idle = fort_status == 0;
-  {
-    std::ostringstream fort_detail;
-    fort_detail << "fort_occupation_status=" << fort_status;
-    detail::logTransition(detail::TreeKind::NAV, "CheckOwnFortIdle", idle, fort_detail.str(), branch);
-  }
+
   return idle ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 

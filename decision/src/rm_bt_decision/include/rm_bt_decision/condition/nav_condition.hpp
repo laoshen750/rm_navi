@@ -3,6 +3,9 @@
 "highland_fallback_active"
 "highland_reached_once"
 "outpost_safe_cooldown_active"
+"fort_occupation_status"
+"ammo_remaining"
+"enemy_outpost_destroyed"
 */
 
 #pragma once
