@@ -4,8 +4,16 @@
 */
 
 #include "rm_bt_decision/bt_manager.hpp"
+#include "rm_bt_decision/action/change_stance_action.hpp"
+#include "rm_bt_decision/action/recovery_action.hpp"
+#include "rm_bt_decision/action/resource_action.hpp"
+#include "rm_bt_decision/condition/change_stance_condition.hpp"
+#include "rm_bt_decision/condition/nav_condition.hpp"
+#include "rm_bt_decision/condition/resource_condition.hpp"
 
+#include <filesystem>
 #include <rclcpp/rclcpp.hpp>
+#include <stdexcept>
 
 namespace rm_bt_decision {
 namespace {
@@ -27,11 +35,10 @@ bool BTManager::initialize(
 
 void BTManager::registerNodes()
 {
-  // nav + common
+  // Register only nodes with implementations in this package.
   factory_.registerNodeType<CheckRetreatCondition>("CheckRetreatCondition");
   factory_.registerNodeType<CheckGameTimeWindow>("CheckGameTimeWindow");
   factory_.registerNodeType<CheckBigEnergyActive>("CheckBigEnergyActive");
-  factory_.registerNodeType<CheckManualOverride>("CheckManualOverride");
   factory_.registerNodeType<CheckOutpostSafeResponse>("CheckOutpostSafeResponse");
   factory_.registerNodeType<CheckOutpostRemained>("CheckOutpostRemained");
   factory_.registerNodeType<UpdateOutpostAttackState>("UpdateOutpostAttackState");
@@ -42,34 +49,14 @@ void BTManager::registerNodes()
   factory_.registerNodeType<UpdateHighlandFallbackState>("UpdateHighlandFallbackState");
   factory_.registerNodeType<CheckHighlandFallbackActive>("CheckHighlandFallbackActive");
   factory_.registerNodeType<CheckOwnOutpostAlive>("CheckOwnOutpostAlive");
-  factory_.registerNodeType<CheckTargetLocked>("CheckTargetLocked");
-  factory_.registerNodeType<CheckTargetArmorId>("CheckTargetArmorId");
-  factory_.registerBuilder<NavigateToPoseAction>(
-    "NavigateToPoseAction", [](const std::string & name, const BT::NodeConfiguration & config) {
-      return std::make_unique<NavigateToPoseAction>(name, "navigate_to_pose", config);
-    });
-  factory_.registerNodeType<SelectPatrolPoint>("SelectPatrolPoint");
-  factory_.registerNodeType<SetTargetCoordinate>("SetTargetCoordinate");
-  factory_.registerNodeType<SetManualOverrideGoal>("SetManualOverrideGoal");
-  factory_.registerNodeType<SetCoordinate>("SetCoordinate");
-  factory_.registerNodeType<SetNavMode>("SetNavMode");
-  factory_.registerNodeType<ChangeMapAction>("ChangeMapAction");
-  factory_.registerNodeType<Wait>("Wait");
-  factory_.registerNodeType<SetStairsPosition>("SetStairsPosition");
-  factory_.registerNodeType<DescendStairsAction>("DescendStairsAction");
-  factory_.registerNodeType<AccumulateAmmoPurchase>("AccumulateAmmoPurchase");
-  factory_.registerNodeType<CheckInStairsZone>("CheckInStairsZone");
-  factory_.registerNodeType<CheckNoAllyBelowStairs>("CheckNoAllyBelowStairs");
   factory_.registerNodeType<CheckAmmoLow>("CheckAmmoLow");
-  factory_.registerNodeType<CheckTacticalModeCondition>("CheckTacticalModeCondition");
   factory_.registerNodeType<CheckOwnFortIdle>("CheckOwnFortIdle");
-  factory_.registerNodeType<EmergencyStop>("EmergencyStop");
-  // resource / exchange
+
   factory_.registerNodeType<CheckCoinRemaining>("CheckCoinRemaining");
   factory_.registerNodeType<CheckEngagedSafeResponse>("CheckEngagedSafeResponse");
   factory_.registerNodeType<CheckRemoteExchangeCooldown>("CheckRemoteExchangeCooldown");
   factory_.registerNodeType<CheckRemainingAmmoExchange>("CheckRemainingAmmoExchange");
-  factory_.registerNodeType<CheckAttackFortHealthExchangeNeeded>("CheckAttackFortHealthExchangeNeeded");
+  factory_.registerNodeType<CheckNormalExchangeCooldown>("CheckNormalExchangeCooldown");
   factory_.registerNodeType<CheckInZone>("CheckInZone");
   factory_.registerNodeType<CheckCanFreeResurrect>("CheckCanFreeResurrect");
   factory_.registerNodeType<CheckEnergyActive>("CheckEnergyActive");
@@ -77,11 +64,8 @@ void BTManager::registerNodes()
   factory_.registerNodeType<RequestReviveAction>("RequestReviveAction");
   factory_.registerNodeType<RequestRemoteAmmoExchangeAction>("RequestRemoteAmmoExchangeAction");
   factory_.registerNodeType<RequestRemoteHealthExchangeAction>("RequestRemoteHealthExchangeAction");
-  factory_.registerNodeType<ControlThroughTunnel>("ControlThroughTunnel");
   factory_.registerNodeType<TunnelTimeoutBackoutAction>("TunnelTimeoutBackoutAction");
-  factory_.registerNodeType<CheckNormalExchangeCooldown>("CheckNormalExchangeCooldown");
 
-  // stance
   factory_.registerNodeType<CheckHeat>("CheckHeat");
   factory_.registerNodeType<CheckOutpostTarget>("CheckOutpostTarget");
   factory_.registerNodeType<CheckOutpostLowHealthDefend>("CheckOutpostLowHealthDefend");
@@ -104,19 +88,6 @@ void BTManager::registerNodes()
   factory_.registerNodeType<CheckTunnelDeformation>("CheckTunnelDeformation");
   factory_.registerNodeType<CheckInEnemyFortZone>("CheckInEnemyFortZone");
   factory_.registerNodeType<CheckEnemyDefenseHealthDrop>("CheckEnemyDefenseHealthDrop");
-
-  // gimbal
-  factory_.registerNodeType<CheckTargetVisible>("CheckTargetVisible");
-  factory_.registerNodeType<CheckNearEnemyOutpost>("CheckNearEnemyOutpost");
-  factory_.registerNodeType<TrackTargetAction>("TrackTargetAction");
-  factory_.registerNodeType<SetGimbalPose>("SetGimbalPose");
-  factory_.registerNodeType<SetGimbalPoseByAreaAction>("SetGimbalPoseByAreaAction");
-
-  // tactical
-  factory_.registerNodeType<CheckDefendCondition>("CheckDefendCondition");
-  factory_.registerNodeType<CheckAttackCondition>("CheckAttackCondition");
-  factory_.registerNodeType<SetTacticalMode>("SetTacticalMode");
-  factory_.registerNodeType<ChangeTacticalAction>("ChangeTacticalAction");
 }
 
 bool BTManager::loadTrees(const std::shared_ptr<BT::Blackboard> & blackboard)
@@ -125,6 +96,12 @@ bool BTManager::loadTrees(const std::shared_ptr<BT::Blackboard> & blackboard)
     const std::string nav_tree_xml = tree_root_dir_ + "/tree/nav_tree.xml";
     const std::string stance_tree_xml = tree_root_dir_ + "/tree/stance_tree.xml";
     const std::string resource_tree_xml = tree_root_dir_ + "/tree/resource_tree.xml";
+
+    for (const auto & path : {nav_tree_xml, stance_tree_xml, resource_tree_xml}) {
+      if (!std::filesystem::exists(path) || std::filesystem::file_size(path) == 0) {
+        throw std::runtime_error("Behavior tree XML is missing or empty: " + path);
+      }
+    }
 
     resource_tree_ = factory_.createTreeFromFile(resource_tree_xml, blackboard);
     nav_tree_ = factory_.createTreeFromFile(nav_tree_xml, blackboard);

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "bt_manager/utils/nav_zone.hpp"
+#include "rm_bt_decision/utils/nav_zone.hpp"
 #include <behaviortree_cpp_v3/blackboard.h>
 #include <behaviortree_cpp_v3/bt_factory.h>
 #include <cstdint>
@@ -9,6 +9,7 @@
 #include <geometry_msgs/msg/twist.hpp>
 
 namespace rm_bt_decision {
+using namespace Sentry_BT;
 class Blackboard
 {
 private:
@@ -32,8 +33,7 @@ public:
     blackboard_->set("current_in_tunnel", false);                            // 当前是否在隧道中
     blackboard_->set("tunnel_prepare_active", false);                        // 当前是否处于过洞准备场景
     blackboard_->set("tunnel_yaw_aligned", false);                           // 过洞航向是否已对齐
-    blackboard_ ->set("last_tunnel_prapare_active", false);      // 上次tick是否准备过洞
-    blackboard_ ->set("time_accumalation", 0);                // 单次过洞累积时间
+    blackboard_->set("time_accumulation", 0LL);                // 单次过洞累积时间
     // blackboard_->set("tunnel_align_active", false);                           // 是否请求底盘航向对齐
     // blackboard_->set("tunnel_align_angle_deg", 0.0f);                         // 底盘目标航向角(度)
     // blackboard_->set("tunnel_ready", false);                                 // 航向和升降机构是否均已就绪
@@ -42,35 +42,35 @@ public:
     // blackboard_->set("move_accumulated_time", 0.0);    // MOVE累计停留时长(秒),用于效果下降判定
     
     // // --- Navigation Tree ---
-    // blackboard_->set<NavMode>("current_mode", NavMode::PATROL);                   // 当前模式
-    // blackboard_->set("nav_goal", rm_bt_decision::Point2D{0.0, 0.0, 0.0});              // 当前导航目标
+    blackboard_->set<NavMode>("current_mode", NavMode::PATROL);                   // 当前模式
+    blackboard_->set("nav_goal", Sentry_BT::Point2D{0.0, 0.0, 0.0});              // 当前导航目标
     // blackboard_->set("patrol_index", 0);                                          // 巡逻点索引
     blackboard_->set("through_tunnel", false);                                    // 是否通过隧道
     blackboard_->set("in_transform_zone", false);                                 // 是否在变形区
     // blackboard_->set("nearest_tunnel_idx", -1);                                   // 最近隧道索引
-    // blackboard_->set("cmd_vel", geometry_msgs::msg::Twist());                     // 速度指令
-    // blackboard_->set("tunnel_escape_active", false);                              // 隧道逃逸速度接管
-    // blackboard_->set("tunnel_escape_cmd_vel", geometry_msgs::msg::Twist());        // 隧道逃逸速度
-    // blackboard_->set("current_pose", geometry_msgs::msg::Pose());                 // 当前位姿缓存
+    blackboard_->set("cmd_vel", geometry_msgs::msg::Twist());                     // 速度指令
+    blackboard_->set("tunnel_escape_active", false);                              // 隧道逃逸速度接管
+    blackboard_->set("tunnel_escape_cmd_vel", geometry_msgs::msg::Twist());        // 隧道逃逸速度
+    blackboard_->set("current_pose", geometry_msgs::msg::Pose());                 // 当前位姿缓存
     // blackboard_->set("manual_override_goal", rm_bt_decision::Point2D{0.0, 0.0, 0.0});  // 手动接管目标点
     // blackboard_->set("hero_guard_active", false);                                 // 英雄守护模式
-    // blackboard_->set("highland_reached_once", false);                             // 本局是否曾进入高地区域
-    // blackboard_->set("highland_fallback_active", false);                          // 未上高地兜底守护模式
-    // blackboard_->set("outpost_safe_cooldown_active", false);  // 前哨站安全期是否生效
+    blackboard_->set("highland_reached_once", false);                             // 本局是否曾进入高地区域
+    blackboard_->set("highland_fallback_active", false);                          // 未上高地兜底守护模式
+    blackboard_->set("outpost_safe_cooldown_active", false);  // 前哨站安全期是否生效
     blackboard_->set("outpost_attack_active", false);    // 是否处于自动攻击前哨站阶段
     // blackboard_->set("outpost_manual_attack_active", false);  // B键是否在自动流程结束后重新允许攻击
-    // blackboard_->set("outpost_retreat_active", false);        // 是否处于前哨专项撤退回血阶段
-    // blackboard_->set("outpost_enhanced_defend_active", false);  // 前哨撤退的5秒强化防御窗口
+    blackboard_->set("outpost_retreat_active", false);        // 是否处于前哨专项撤退回血阶段
+    blackboard_->set("outpost_enhanced_defend_active", false);  // 前哨撤退的5秒强化防御窗口
     blackboard_->set("outpost_retreat_count", 0);              // 本局前哨自动撤退累计次数
     blackboard_->set("enemy_outpost_destroyed", false);        // 是否停止攻击敌方前哨站
     // blackboard_->set("patrol_branch", 0);                     // 巡逻分支索引
 
     // // --- Resource Tree ---
-    // blackboard_->set<int>("ammo_purchase_total", 0);        // 累计买弹请求量
-    // blackboard_->set<uint8_t>("revive_request", 0);         // 复活请求
-    // blackboard_->set<uint8_t>("remote_revive_request", 0);  // 远程复活请求
-    // blackboard_->set<uint8_t>("remote_ammo_request", 0);    // 远程买弹请求
-    // blackboard_->set<uint8_t>("remote_health_request", 0);  // 远程买血请求
+    blackboard_->set<int>("ammo_purchase_total", 0);        // 累计买弹请求量
+    blackboard_->set<uint8_t>("revive_request", 0);         // 复活请求
+    blackboard_->set<uint8_t>("remote_revive_request", 0);  // 远程复活请求
+    blackboard_->set<uint8_t>("remote_ammo_request", 0);    // 远程买弹请求
+    blackboard_->set<uint8_t>("remote_health_request", 0);  // 远程买血请求
     // // === External Info (From Referee/Lower Computer) ===
 
     // // --- Team Info ---
@@ -81,8 +81,8 @@ public:
     // // --- Game Info ---
     blackboard_->set("game_time_remaining", 420);   // 比赛剩余时间（秒）
     blackboard_->set("coin_remaining", 0);          // 我方金币剩余数量
-    // blackboard_->set("small_energy_status", 0);     // 小能量机关状态
-    // blackboard_->set("big_energy_status", 0);       // 大能量机关状态
+    blackboard_->set("small_energy_status", 0);     // 小能量机关状态
+    blackboard_->set("big_energy_status", 0);       // 大能量机关状态
     // blackboard_->set("fort_occupation_status", 0);  // 堡垒占领状态
     blackboard_->set("game_status", 0);             // 比赛状态
     blackboard_->set("enemy_outpost_health", 0);    // 敌方前哨站血量
@@ -106,19 +106,19 @@ public:
     // // --- Sentry Online Info ---
     blackboard_->set("health", 100.0f);                   // 初始生命值(百分比)
     blackboard_->set("ammo_remaining", 300);           // 剩余子弹数量
-    // blackboard_->set("cooling_value", 0);                 // 冷却值
-    // blackboard_->set("heat_limit", 0);                    // 热量上限
-    // blackboard_->set("current_heat", 0);                  // 当前热量
-    // blackboard_->set("is_disengaged", true);              // 是否脱战状态
+    blackboard_->set("cooling_value", 0);                 // 冷却值
+    blackboard_->set("heat_limit", 0);                    // 热量上限
+    blackboard_->set("current_heat", 0);                  // 当前热量
+    blackboard_->set("is_disengaged", true);              // 是否脱战状态
     // blackboard_->set("not_aim_enemy", false);             // 是否瞄准敌方（工程区禁止瞄准）
-    // blackboard_->set("can_activate_energy", false);       // 是否能激活能量机关
-    // blackboard_->set("can_free_resurrect", false);        // 是否能免费复活
-    // blackboard_->set("can_instant_resurrect", false);     // 是否能立即复活
-    // blackboard_->set("instant_resurrect_cost", 0);        // 立即复活的金币成本
-    // blackboard_->set("ammo_exchanged_local", 0);          // 非远程兑换累计发弹量
-    // blackboard_->set("remote_ammo_exchange_count", 0);    // 远程兑换次数
-    // blackboard_->set("remote_health_exchange_count", 0);  // 远程买血次数
-    // blackboard_->set("remaining_ammo_exchange", 0);       // 团队剩余可兑换弹药数量
+    blackboard_->set("can_activate_energy", false);       // 是否能激活能量机关
+    blackboard_->set("can_free_resurrect", false);        // 是否能免费复活
+    blackboard_->set("can_instant_resurrect", false);     // 是否能立即复活
+    blackboard_->set("instant_resurrect_cost", 0);        // 立即复活的金币成本
+    blackboard_->set("ammo_exchanged_local", 0);          // 非远程兑换累计发弹量
+    blackboard_->set("remote_ammo_exchange_count", 0);    // 远程兑换次数
+    blackboard_->set("remote_health_exchange_count", 0);  // 远程买血次数
+    blackboard_->set("remaining_ammo_exchange", 0);       // 团队剩余可兑换弹药数量
     // blackboard_->set<int>("normal_attack_remaining_sec", 180);      // 普通攻击剩余强化时间
     // blackboard_->set<int>("normal_defend_remaining_sec", 180);      // 普通防御剩余强化时间
     // blackboard_->set<int>("normal_move_remaining_sec", 180);        // 普通移动剩余强化时间

@@ -5,7 +5,6 @@
 #include "rm_bt_decision/ros_interface.hpp"
 
 #include <algorithm>
-#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -61,10 +60,8 @@ ros_interface::ros_interface(std::shared_ptr<Blackboard> & blackboard_ptr)
     });
   // 定时发布行为状态（10Hz）
   behavior_pub = this->create_publisher<ros_interfaces::msg::Behavior>("/sentry/behaivor_send", 10);
-  cmd_vel_pub = this->create_publisher<geometry_msgs::msg::Twist>("/cmd_vel", 10);
 
   timer_ = this->create_wall_timer(std::chrono::milliseconds(100), [this]() {
-    const auto current_mode = blackboard_->get<NavMode>("current_mode");
     const auto desired_stance = blackboard_->get<Sentry_BT::SentryStance>("desired_stance");
     const auto desired_lifter_pos = blackboard_->get<Sentry_BT::LifterPos>("desired_lifter_pos");
     const auto use_gyro_mode = blackboard_->get<bool>("use_gyro_mode");
@@ -136,18 +133,9 @@ ros_interface::ros_interface(std::shared_ptr<Blackboard> & blackboard_ptr)
     area_markers_published_ = true;
   }
 
-  tunnel_check_timer_ = this->create_wall_timer(std::chrono::milliseconds(100), [this]() {
-    ros_interfaces::msg::MpcPositionCommand::SharedPtr snapshot;
-    {
-      std::lock_guard<std::mutex> lock(mpc_msg_mutex_);
-      snapshot = last_mpc_msg_;
-    }
-    bool through = isTroughTunnel(snapshot, tunnel_zone);
-    blackboard_->set("through_tunnel", through);
-  });
 }
 
-// 新增：全局信息回调函数
+// 全局信息回调函数
 void ros_interface::teamInfoCallback(const ros_interfaces::msg::TeamInformation::SharedPtr msg)
 {
   // 提取基地和前哨站血量
@@ -159,7 +147,7 @@ void ros_interface::teamInfoCallback(const ros_interfaces::msg::TeamInformation:
   std::vector<AllyRobotInfo> allies_info;
   allies_info.reserve(msg->allies.size());
   const auto tf_utils_node =
-    blackboard_->get<std::shared_ptr<Sentry_BT::TransformUtils>>("transform_utils");
+    blackboard_->get<std::shared_ptr<TransformUtils>>("transform_utils");
 
   for (const auto & ally : msg->allies) {
     AllyRobotInfo info;
@@ -176,7 +164,7 @@ void ros_interface::teamInfoCallback(const ros_interfaces::msg::TeamInformation:
   blackboard_->set<std::vector<AllyRobotInfo>>("allies_info", allies_info);
 }
 
-// 新增：比赛信息回调函数
+// 比赛信息回调函数
 void ros_interface::gameInfoCallback(const ros_interfaces::msg::GameInfo::SharedPtr msg)
 {
   // 存储比赛基本信息
@@ -207,7 +195,7 @@ void ros_interface::gameInfoCallback(const ros_interfaces::msg::GameInfo::Shared
   manual_point_in.position.y = msg->manual_point_y;
   manual_point_in.position.z = 0.0;
   manual_point_in.orientation.w = 1.0;
-  auto tf_utils = blackboard_->get<std::shared_ptr<Sentry_BT::TransformUtils>>("transform_utils");
+  auto tf_utils = blackboard_->get<std::shared_ptr<TransformUtils>>("transform_utils");
   if (tf_utils) {
     tf_utils->transformPoseToMap(manual_point_in, manual_point, "minimap");
   }
@@ -276,7 +264,7 @@ void ros_interface::radarInfoCallback(const ros_interfaces::msg::RadarInfo::Shar
   std::vector<EnemyRobotInfo> enemies_info;
   enemies_info.reserve(msg->enemies.size());
   const auto tf_utils_node =
-    blackboard_->get<std::shared_ptr<Sentry_BT::TransformUtils>>("transform_utils");
+    blackboard_->get<std::shared_ptr<TransformUtils>>("transform_utils");
   for (auto & enemy : radar_info.enemies) {
     if (enemy.robot_id > 0) {  // 有效敌方
       EnemyRobotInfo info;
@@ -304,7 +292,7 @@ void ros_interface::sentryOfflineCallback(const ros_interfaces::msg::SentryInfoO
   blackboard_->set<float>("transform_state", msg->transform_state);
   blackboard_->set<uint8_t>("capacitor_capacity", msg->capacitor_capacity);
   blackboard_->set<bool>("tunnel_yaw_aligned", msg->tunnel_yaw_aligned);
-  auto tf_utils = blackboard_->get<std::shared_ptr<Sentry_BT::TransformUtils>>("transform_utils");
+  auto tf_utils = blackboard_->get<std::shared_ptr<TransformUtils>>("transform_utils");
   float gimbal_yaw_init = msg->yaw_camerainit_to_gimbal;
   if (tf_utils) {
     tf_utils->updateGimbalYawInit(gimbal_yaw_init);
@@ -423,23 +411,17 @@ void ros_interface::sentryOnlineCallback(const ros_interfaces::msg::SentryInfoOn
   blackboard_->set<int>("enhanced_move_remaining_time", static_cast<int>(enhanced_move_remaining_time));
 }
 
-// 判断MPC轨迹是否穿过指定矩形区域
+/* MPC轨迹检测尚无对应订阅者，且 current_pose 未由本接口更新，暂时禁用。
 bool ros_interface::isTroughZone(
   const ros_interfaces::msg::MpcPositionCommand::SharedPtr msg, const Area_Square & zone)
 {
-  if (!msg) {
-    return false;
-  }
+  if (!msg) return false;
   for (const auto & cmd : msg->cmds) {
-    Point2D point{cmd.position.x, cmd.position.y};
-    if (zone.contains(point)) {
-      return true;
-    }
+    if (zone.contains(Point2D{cmd.position.x, cmd.position.y})) return true;
   }
   return false;
 }
 
-// 判断MPC轨迹是否穿过指定隧道区域（由入口左端点和出口右端点两个点定义）
 bool ros_interface::isTroughTunnel(const ros_interfaces::msg::MpcPositionCommand::SharedPtr msg,
   const std::array<Area_Square, 4> & tunnel_areas)
 {
@@ -543,4 +525,5 @@ bool ros_interface::isTroughTunnel(const ros_interfaces::msg::MpcPositionCommand
   blackboard_->set("through_tunnel", through_tunnel_stable);
   return through_tunnel_stable;
 }
+*/
 }  // namespace rm_bt_decision
