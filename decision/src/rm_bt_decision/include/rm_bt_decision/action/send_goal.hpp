@@ -1,4 +1,6 @@
 /*
+根据端口传入的信息判断是根据导航模式发布导航目标或根据传入的座标点发布导航目标
+
 从端口读入位置(key)，直接导航到该位置。
 这个节点需要考虑线程安全（tick线程与executor线程）：
 导航到A目标的生命周期被打断，调用OnHalted异步设置取消导航。
@@ -40,6 +42,7 @@ public:
     static BT::PortsList providedPorts()
     {
         return {
+            BT::InputPort<std::string>("mode:"),
             BT::InputPort<double>("x", "Target x in frame_id"),
             BT::InputPort<double>("y", "Target y in frame_id"),
             BT::InputPort<double>("max_time_s", 30.0, "Max duration before FAILURE"),
@@ -57,12 +60,22 @@ private:
     rclcpp::Node::SharedPtr node_;
     rclcpp_action::Client<NavigateToPose>::SharedPtr action_client_;
     std::string frame_id_ = "map";
+    double target_x_;
+    double target_y_;
+    double max_time_s_;
+    double max_abs_coord_;
     std::chrono::steady_clock::time_point start_time_;
     GoalHandleNav::SharedPtr goal_handle_;
     bool goal_accepted_ = false;
     bool goal_finished_ = false;
     rclcpp_action::ResultCode result_code_ = rclcpp_action::ResultCode::UNKNOWN;
     std::uint64_t generation_ = 0;
+
+    std::mt19937 rng_{static_cast<unsigned>(
+    std::chrono::steady_clock::now().time_since_epoch().count())};
+    std::chrono::steady_clock::time_point last_switch_{};
+    std pair<int, int> cached_pose_;  // 缓存姿态
+    int interval_sec_{8};   // 间隔秒数
 };
 
 } // namespace rm_bt_decision

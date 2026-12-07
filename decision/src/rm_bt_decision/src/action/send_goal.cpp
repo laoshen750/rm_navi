@@ -2,6 +2,8 @@
 #include "behaviortree_cpp_v3/bt_factory.h"
 #include <sstream>
 #include <iomanip>
+#include <utility>
+#include <vector>
 
 namespace rm_bt_decision
 {
@@ -20,18 +22,54 @@ SendGoalAction::SendGoalAction(
 
 BT::NodeStatus SendGoalAction::onStart()
 {
-     // ---------- 读端口 ----------
-    auto x_in = getInput<double>("x");
-    auto y_in = getInput<double>("y");
-    if (!x_in || !y_in) {
-      RCLCPP_ERROR(node_->get_logger(), "[%s] missing x or y port", name().c_str());
-      return BT::NodeStatus::FAILURE;
+    // lambda函数设置导航目标相关成员变量
+    auto set_variations = [](double &x, double &y){
+      target_x_ = x;
+      target_y_ = y;
+      max_time_s_ = getInput<double>("max_time_s").value_or(30.0);
+      frame_id_ = getInput<std::string>("frame_id").value_or("map");
+      max_abs_coord_ = getInput<double>("max_abs_coord").value_or(50.0);
     }
-    target_x_ = x_in.value();
-    target_y_ = y_in.value();
-    max_time_s_ = getInput<double>("max_time_s").value_or(30.0);
-    frame_id_ = getInput<std::string>("frame_id").value_or("map");
-    max_abs_coord_ = getInput<double>("max_abs_coord").value_or(50.0);
+     // ---------- 读端口 ----------
+    std::string mode = getInput<std::string>("mode");
+    // 根据导航模式发布导航目标
+    if(mode == "nav_mode"){
+      auto blackboard = config().blackboard;
+      std::string nav_mode = blackboard ->get<string>("current_mode");
+      if(nav_mode == "PATROL"){
+        // 姿态数组
+        std::vector<std::pair<double, double>> poses;
+        poses.emplace_back({2.65, 2.20});
+        poses.emplace_back(3.0, 2.6);
+        poses.emplace_back(5, 3.5);
+        // 三个坐标随机巡逻
+        auto now = std::chrono::steady_clock::now();
+        bool need_switch = cached_pose_.empty() ||
+          std::chrono::duration_cast<std::chrono::seconds>(now - last_switch_).count() >= interval_sec_;
+        if (need_switch) {
+          // 创建一个均匀整数分布对象
+          std::uniform_int_distribution<size_t> dist(0, poses.size()-1);
+          cached_pose_ = poses[dist(rng_)];
+          last_switch_ = now;
+
+          set_variations(cached_pose_.first, cached_pose_.second);
+        }
+      }else if(nav_mode == "RETREAT"){
+        // 放入补给区坐标
+        set_variations(2.65, 2.20);
+      }else if(nav_mode == "RESPONSE"){
+        // 放入前哨站坐标
+        set_variations(1.5, 12.5);
+      }
+    }else if(mode == "mannual"){
+      auto x_in = getInput<double>("x");
+      auto y_in = getInput<double>("y");
+      if (!x_in || !y_in) {
+        RCLCPP_ERROR(node_->get_logger(), "[%s] missing x or y port", name().c_str());
+        return BT::NodeStatus::FAILURE;
+      }
+      set_variations(x_in, y_in);
+    }
     
     // ----------- 检查action server ------
     if (!action_client_->wait_for_action_server(std::chrono::seconds(2))) {
