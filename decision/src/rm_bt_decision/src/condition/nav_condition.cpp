@@ -377,6 +377,7 @@ BT::PortsList UpdateHighlandFallbackState::providedPorts()
 {
   return {BT::InputPort<int>(
             "cutoff_remaining", 340, "Enable fallback at or below this remaining match time"),
+  }
 }
 
 BT::NodeStatus UpdateHighlandFallbackState::tick()
