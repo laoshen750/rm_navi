@@ -1,0 +1,26 @@
+<root main_tree_to_execute="StanceTree">
+  <BehaviorTree ID="StanceTree">
+    <ReactiveSequence name="StanceTreeRoot">
+      <!-- 在敌方区域受击 -->
+      <!-- 能切换到防御姿态就马上切，连续5s不掉血就退出 -->
+      <ReactiveSequence>
+        <CheckEnemyDefenseHealthDrop stable_seconds="5.0" />
+        <CheckShouldEnhanceStance target_stance="DEFEND" min_remaining_sec="1" force_if_available="true" />
+        <ChangeStance stance="ENHANCED_DEFEND" />
+      </ReactiveSequence>
+
+      <!-- 前哨强化防御 -->
+      <ReactiveSequence>
+        <Fallback  name="OutpostEnhancedDefendTriggerSelector">
+          <CheckOutpostAttackState state="enhanced_defend" />
+          <CheckOutpostLowHealthDefend health_drop_threshold="5" hold_seconds="5.0" goal_distance_threshold="0.5" />
+        </Fallback>
+      </ReactiveSequence>
+
+      <!-- 己方半场防御姿态 --> <!-- 根据是否从前哨撤退判断 -->
+
+      <!-- 攻击姿态 --> <!-- 交战、前哨目标、进入敌堡 --> <!-- 尝试写一个姿态转换状态机 -->
+
+    </ReactiveSequence>
+  </BehaviorTree>
+</root>

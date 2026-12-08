@@ -11,25 +11,14 @@
             <CheckCanFreeResurrect />
             <RequestReviveAction revive_type="free" />
           </Sequence>
-          <!-- 金币复活：在敌方半场或进攻战术 + 金币充足 -->
-          <!-- <Sequence name="InstantRevive">
-            <Fallback>
-              <CheckInZone zone_name="enemy_defense" branch="InstantRevive" />
-              <CheckTacticalModeCondition mode="attack" branch="InstantRevive" />
-            </Fallback>
-            <CheckCoinRemaining threshold="{instant_resurrect_cost}" mode="greater" branch="InstantRevive" />
-            <RequestReviveAction revive_type="instant" max_instant_revive_count="1" />
-          </Sequence> -->
+
+          <!-- 目前缺失读秒复活 -->
         </ReactiveFallback>
       </ReactiveSequence>
 
-      <ReactiveSequence name="AttackFortTransformHealthExchangeBranch">
-        <CheckAttackFortHealthExchangeNeeded branch="AttackFortTransformHealthExchangeBranch" />
-        <CheckCoinRemaining threshold="100" mode="greater" branch="AttackFortTransformHealthExchangeBranch" />
-        <RequestRemoteHealthExchangeAction />
-      </ReactiveSequence>
-
-      <!-- <ReactiveSequence name="RemoteHealthExchangeBranch">
+      <!-- 此处设计为资源恢复的决策与执行动作分开，此决策树只负责判断是否到达补给，是否符合远程兑换条件；决策由主树作出 -->
+      <!-- 可以加时间阈值涉及，到了补给区自动停一段时间回血 -->
+      <ReactiveSequence name="RemoteHealthExchangeBranch">
         <CheckEngagedStatus expected="false" branch="RemoteHealthExchange" />
         <CheckHealth threshold="30" mode="less" branch="RemoteHealthExchange" />
         <CheckCoinRemaining threshold="100" mode="greater" branch="RemoteHealthExchange" />
@@ -37,11 +26,11 @@
                                      exchange_count_key="remote_health_exchange_count"
                                      branch="RemoteHealthExchange" />
         <RequestRemoteHealthExchangeAction />
-      </ReactiveSequence> -->
+      </ReactiveSequence>
 
-      <!-- P1: 远程弹药兑换（交战中 + 弹药&lt;150 + 金币&gt;=150 + 6s冷却 + 有剩余次数） -->
-      <!-- <ReactiveSequence name="RemoteAmmoExchangeBranch">
-        <CheckEngagedStatus expected="true" branch="RemoteAmmoExchange" />
+      <!-- 远程弹药兑换（脱战 + 弹药&lt;150 + 金币&gt;=150 + 6s冷却 + 有剩余次数） -->
+      <ReactiveSequence name="RemoteAmmoExchangeBranch">
+        <CheckEngagedStatus expected="false" branch="RemoteAmmoExchange" />
         <CheckAmmoLow ammo_threshold="50" branch="RemoteAmmoExchange" />
         <CheckCoinRemaining threshold="100" mode="greater" branch="RemoteAmmoExchange" />
         <CheckRemainingAmmoExchange branch="RemoteAmmoExchange" />
@@ -49,9 +38,9 @@
                                      exchange_count_key="remote_ammo_exchange_count"
                                      branch="RemoteAmmoExchange" />
         <RequestRemoteAmmoExchangeAction />
-      </ReactiveSequence> -->
+      </ReactiveSequence>
 
-      <!-- P2: 普通补给点弹药兑换（到家 + 弹药&lt;100 + 金币&gt;=100） -->
+      <!-- 普通补给点弹药兑换（己方补给区或前哨站增益 + 弹药&lt;100 + 金币&gt;=100） -->
       <ReactiveSequence name="NormalAmmoExchangeBranch">
         <ReactiveFallback name="NormalAmmoExchangeConditions">
           <CheckInZone zone_name="own_supply_zone" branch="NormalAmmoExchange" />
