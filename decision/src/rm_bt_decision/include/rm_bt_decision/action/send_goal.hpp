@@ -42,7 +42,7 @@ public:
     static BT::PortsList providedPorts()
     {
         return {
-            BT::InputPort<std::string>("mode:"),
+            BT::InputPort<std::string>("mode"),
             BT::InputPort<double>("x", 2.0, "Target x in frame_id"),
             BT::InputPort<double>("y", 1.6, "Target y in frame_id"),
             BT::InputPort<double>("max_time_s", 30.0, "Max duration before FAILURE"),
