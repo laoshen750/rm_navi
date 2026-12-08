@@ -43,8 +43,8 @@ public:
     {
         return {
             BT::InputPort<std::string>("mode:"),
-            BT::InputPort<double>("x", "Target x in frame_id"),
-            BT::InputPort<double>("y", "Target y in frame_id"),
+            BT::InputPort<double>("x", 2.0, "Target x in frame_id"),
+            BT::InputPort<double>("y", 1.6, "Target y in frame_id"),
             BT::InputPort<double>("max_time_s", 30.0, "Max duration before FAILURE"),
             BT::InputPort<std::string>("frame_id", "map", "Target frame"),
             BT::InputPort<double>("max_abs_coord", 50.0, "Reject |x| or |y| beyond this"),
