@@ -46,6 +46,7 @@ BT::NodeStatus CheckHeat::tick()
 }
 
 // ------------------- CheckOutpostTarget -------------------
+// 和云台俯仰状态相关，要求云台升起
 CheckOutpostTarget::CheckOutpostTarget(const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
 {
@@ -86,6 +87,7 @@ BT::NodeStatus CheckOutpostTarget::tick()
 }
 
 // ------------------- CheckOutpostLowHealthDefend -------------------
+// 血量下降到一定阈值后激活一个固定时长的条件窗口
 CheckOutpostLowHealthDefend::CheckOutpostLowHealthDefend(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
@@ -215,6 +217,7 @@ BT::NodeStatus CheckHealth::tick()
 }
 
 // ------------------- CheckEnemyAreaRecentlyHurt -------------------
+// 监测机器人在敌方区域内血量下降后保持一段时间成功
 CheckEnemyAreaRecentlyHurt::CheckEnemyAreaRecentlyHurt(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
@@ -274,6 +277,7 @@ BT::NodeStatus CheckEnemyAreaRecentlyHurt::tick()
 }
 
 // ------------------- CheckTargetDistance -------------------
+// 导航模式为TRACING时才能使用
 CheckTargetDistance::CheckTargetDistance(const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
 {
@@ -308,6 +312,7 @@ BT::NodeStatus CheckTargetDistance::tick()
 }
 
 // ------------------- CheckCrossZoneTransition -------------------
+// 是否处于隧道通行或等待状态
 CheckCrossZoneTransition::CheckCrossZoneTransition(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
@@ -385,6 +390,7 @@ BT::NodeStatus CheckCapacitorCapacity::tick()
 }
 
 // ------------------- CheckStanceCooldown -------------------
+// 判断是否已经过了5s的冷却窗口
 CheckStanceCooldown::CheckStanceCooldown(const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
 {
@@ -413,6 +419,7 @@ BT::NodeStatus CheckStanceCooldown::tick()
 }
 
 // ------------------- CheckStanceEffectLimit -------------------
+// 姿态累积时间限制
 CheckStanceEffectLimit::CheckStanceEffectLimit(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
@@ -571,6 +578,7 @@ BT::NodeStatus CheckTunnelDeformation::tick()
 }
 
 // ------------------- CheckInEnemyFortZone -------------------
+// 判断是否位于堡垒区域
 CheckInEnemyFortZone::CheckInEnemyFortZone(const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
 {
@@ -595,6 +603,7 @@ BT::NodeStatus CheckInEnemyFortZone::tick()
 }
 
 // ------------------- CheckEnemyDefenseHealthDrop -------------------
+// 敌堡区域内掉血
 CheckEnemyDefenseHealthDrop::CheckEnemyDefenseHealthDrop(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
@@ -712,6 +721,7 @@ BT::NodeStatus CheckManualStanceOverride::tick()
 }
 
 // ------------------- CheckShouldEnhanceStance -------------------
+// 判断是否能进入强化姿态
 CheckShouldEnhanceStance::CheckShouldEnhanceStance(
   const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)
