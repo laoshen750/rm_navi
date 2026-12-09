@@ -1,7 +1,9 @@
 <root main_tree_to_execute="StanceTree">
   <BehaviorTree ID="StanceTree">
-    <ReactiveSequence name="StanceTreeRoot">
-      <UpdateStanceDuration />
+    <ReactiveFallback name="StanceTreeRoot">
+      <Inverter>
+        <UpdateStanceDuration />
+      </Inverter>
 
       <ReactiveSequence name="DEFEND_STANCE">
         <ReactiveSequence name="Check_DEFFEND">
@@ -64,9 +66,6 @@
               <CheckOutpostTarget goal_distance_threshold="0.5"
                                 require_pitch_up="true"
                                 branch="OutpostEnhancedAttackBranch" />
-              <SetGyroState use_gyro="true"
-                          gyro_vel="40.0"
-                          random_speed="false" />
               <Fallback name="OutpostAttackStanceSelector">
                 <Sequence name="TryOutpostEnhancedAttack">
                   <CheckEngagedStatus expected="true" branch="OutpostAttack_Engaged" />
@@ -83,13 +82,9 @@
               </Fallback>
             </Sequence>
 
+            <!-- 热量太高进入强化进攻状态 -->
             <Sequence name="HeatAttackBranch">
               <CheckHeat threshold="200" mode="greater" branch="HeatAttackBranch" />
-              <!-- <CheckStanceEffectLimit target_stance="ATTACK" max_time_sec="180" /> -->
-              <SetGyroState use_gyro="true"
-                          gyro_vel="40.0"
-                          random_speed="false" />
-              <!-- <CheckStanceCooldown cooldown="5.0" branch="HeatAttackBranch" /> -->
               <Fallback name="AbsoluteAttackStanceSelector">
                 <Sequence name="TryEnhancedAttack">
                   <CheckShouldEnhanceStance
@@ -100,19 +95,15 @@
                     branch="AbsoluteAttack_Enhanced" />
                   <ChangeStance name="ChangeStanceAbsoluteEnhancedAttack" stance="ENHANCED_ATTACK" />
                 </Sequence>
-              </ChangeStance name="ChangeStanceAbsoluteAttack" stance="ATTACK" />
+                </ChangeStance name="ChangeStanceAbsoluteAttack" stance="ATTACK" />
+              </Fallback> 
             </Sequence>
-          </ReactiveFallback>
-
-          <!-- 常规交战攻击 -->
+          </ReactiveFallback>         
+              
+          <!-- 常规攻击状态 -->
           <Sequence name="CombatAttackBranch">
             <CheckEngagedStatus expected="true" branch="CombatAttackBranch" />
             <CheckHealth threshold="50" mode="greater" branch="CombatAttackBranch" />
-            <!-- <CheckStanceEffectLimit target_stance="ATTACK" max_time_sec="180" /> -->
-            <SetGyroState use_gyro="true"
-                        gyro_vel="80.0"
-                        random_speed="false" />
-            <!-- <CheckStanceCooldown cooldown="5.0" branch="CombatAttackBranch" /> -->
             <Fallback name="CombatAttackStanceSelector">
               <Sequence name="TryEnhancedAttack">
                 <CheckShouldEnhanceStance
@@ -128,7 +119,7 @@
           </Sequence>
         </Fallback>
       </ReactiveSequence>
-    </ReactiveSequence>
+    </ReactiveFallback>
   </BehaviorTree>
 </root>
 <!-- ChangeStance节点并不会直接转换姿态，而是将改变期望姿态；最终的姿态转换还是由ROS interface发布 -->
