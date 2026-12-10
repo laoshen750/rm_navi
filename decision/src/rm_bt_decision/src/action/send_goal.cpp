@@ -12,31 +12,31 @@ using GoalHandleNav = rclcpp_action::ClientGoalHandle<NavigateToPose>;
 
 SendGoalAction::SendGoalAction(
     const std::string& name, 
-    const BT::NodeConfiguration& config,
-    rclcpp::Node::SharedPtr node)
-  : BT::StatefulActionNode(name, config), node_(node)
-{
-    // 创建action客户端
-    action_client_ = rclcpp_action::create_client<NavigateToPose>(node_, "navigate_to_pose");
-}
+    const BT::NodeConfiguration& config)
+  : BT::StatefulActionNode(name, config) {}
 
 BT::NodeStatus SendGoalAction::onStart()
 {
     // lambda函数设置导航目标相关成员变量
-    auto set_variations = [](double &x, double &y){
+    auto set_variations = [this](double x, double y){
       target_x_ = x;
       target_y_ = y;
       max_time_s_ = getInput<double>("max_time_s").value_or(30.0);
       frame_id_ = getInput<std::string>("frame_id").value_or("map");
       max_abs_coord_ = getInput<double>("max_abs_coord").value_or(50.0);
-    }
+     };
      // ---------- 读端口 ----------
-    std::string mode = getInput<std::string>("mode");
+    auto mode_input = getInput<std::string>("mode");
+    if (!mode_input) return BT::NodeStatus::FAILURE;
+    const std::string mode = mode_input.value();
+    node_ = config().blackboard->get<rclcpp::Node::SharedPtr>("node");
+    if (!node_) return BT::NodeStatus::FAILURE;
+    action_client_ = rclcpp_action::create_client<NavigateToPose>(node_, "navigate_to_pose");
     // 根据导航模式发布导航目标
     if(mode == "nav_mode"){
       auto blackboard = config().blackboard;
-      std::string nav_mode = blackboard ->get<string>("current_mode");
-      if(nav_mode == "PATROL"){
+      const auto nav_mode = blackboard->get<Sentry_BT::NavMode>("current_mode");
+      if(nav_mode == Sentry_BT::PATROL){
         // 姿态数组
         std::vector<std::pair<double, double>> poses;
         poses.emplace_back({2.65, 2.20});
@@ -44,31 +44,37 @@ BT::NodeStatus SendGoalAction::onStart()
         poses.emplace_back(5, 3.5);
         // 三个坐标随机巡逻
         auto now = std::chrono::steady_clock::now();
-        bool need_switch = cached_pose_.empty() ||
+        bool need_switch = !cached_pose_valid_ ||
           std::chrono::duration_cast<std::chrono::seconds>(now - last_switch_).count() >= interval_sec_;
         if (need_switch) {
           // 创建一个均匀整数分布对象
           std::uniform_int_distribution<size_t> dist(0, poses.size()-1);
           cached_pose_ = poses[dist(rng_)];
+          cached_pose_valid_ = true;
           last_switch_ = now;
 
           set_variations(cached_pose_.first, cached_pose_.second);
         }
-      }else if(nav_mode == "RETREAT"){
+      }else if(nav_mode == Sentry_BT::RETREAT){
         // 放入补给区坐标
         set_variations(2.65, 2.20);
-      }else if(nav_mode == "RESPONSE"){
+      }else if(nav_mode == Sentry_BT::RESPONSE){
         // 放入前哨站坐标
         set_variations(1.5, 12.5);
       }
-    }else if(mode == "mannual"){
+    }else if(mode == "manual" || mode == "mannual"){
       auto x_in = getInput<double>("x");
       auto y_in = getInput<double>("y");
       if (!x_in || !y_in) {
         RCLCPP_ERROR(node_->get_logger(), "[%s] missing x or y port", name().c_str());
         return BT::NodeStatus::FAILURE;
       }
-      set_variations(x_in, y_in);
+      set_variations(x_in.value(), y_in.value());
+    } else if (mode == "nav_goal") {
+      const auto goal = config().blackboard->get<Sentry_BT::Point2D>("nav_goal");
+      set_variations(goal.x, goal.y);
+    } else {
+      return BT::NodeStatus::FAILURE;
     }
     
     // ----------- 检查action server ------

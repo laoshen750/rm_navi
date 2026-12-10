@@ -6,10 +6,10 @@
 #include <stdexcept>
 
 namespace rm_bt_decision{
-CheckTunnelDeformation::CheckTunnelDeformation(const std::string &name, const BT::NodeConfiguration config) 
+CheckTunnelDeformation::CheckTunnelDeformation(const std::string &name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config), last_tick_time_(std::chrono::steady_clock::now()){}
 
-BT::PortList CheckTunnelDeformation::providedPorts(){
+BT::PortsList CheckTunnelDeformation::providedPorts(){
   return{};
 }
 
@@ -60,4 +60,4 @@ BT::NodeStatus CheckTunnelDeformation::tick(){
 
 BT_REGISTER_NODES(factory) {
   factory.registerNodeType<rm_bt_decision::CheckTunnelDeformation>("CheckTunnelDeformation");
-} 
+}

@@ -7,7 +7,7 @@
 
       <ReactiveSequence name="DEFEND_STANCE">
         <ReactiveSequence name="Check_DEFFEND">
-          <CheckStanceEffectLimit name=" " target_stance="DEFFEND" />
+          <CheckStanceEffectLimit name="CheckDefendEffectLimit" target_stance="DEFEND" />
           <CheckStanceCooldown name=" " />
         </ReactiveSequence>
 
@@ -46,7 +46,7 @@
               <CheckOutpostAttackState name="CheckOutpostAttackState" state="retreat" />
             </Fallback>
              
-            <ChangeStance name="ChangeStance" stance="OFFEND" />
+             <ChangeStance name="ChangeStance" stance="DEFEND" />
           </ReactiveSequence>
         </Fallback>
       </ReactiveSequence>
@@ -95,7 +95,7 @@
                     branch="AbsoluteAttack_Enhanced" />
                   <ChangeStance name="ChangeStanceAbsoluteEnhancedAttack" stance="ENHANCED_ATTACK" />
                 </Sequence>
-                </ChangeStance name="ChangeStanceAbsoluteAttack" stance="ATTACK" />
+                <ChangeStance name="ChangeStanceAbsoluteAttack" stance="ATTACK" />
               </Fallback> 
             </Sequence>
           </ReactiveFallback>         

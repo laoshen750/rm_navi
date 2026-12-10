@@ -7,6 +7,7 @@
 #include "rm_bt_decision/action/change_stance_action.hpp"
 #include "rm_bt_decision/action/recovery_action.hpp"
 #include "rm_bt_decision/action/resource_action.hpp"
+#include "rm_bt_decision/action/send_goal.hpp"
 #include "rm_bt_decision/condition/change_stance_condition.hpp"
 #include "rm_bt_decision/condition/nav_condition.hpp"
 #include "rm_bt_decision/condition/resource_condition.hpp"
@@ -88,6 +89,8 @@ void BTManager::registerNodes()
   factory_.registerNodeType<CheckTunnelDeformation>("CheckTunnelDeformation");
   factory_.registerNodeType<CheckInEnemyFortZone>("CheckInEnemyFortZone");
   factory_.registerNodeType<CheckEnemyDefenseHealthDrop>("CheckEnemyDefenseHealthDrop");
+  factory_.registerNodeType<SetNavMode>("SetNavMode");
+  factory_.registerNodeType<SendGoalAction>("SendGoal");
 }
 
 bool BTManager::loadTrees(const std::shared_ptr<BT::Blackboard> & blackboard)

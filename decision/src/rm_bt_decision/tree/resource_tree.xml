@@ -12,10 +12,7 @@
             <RequestReviveAction revive_type="free" />
           </Sequence>
 
-          <!-- 使用金币复活(目前不是真正适配的逻辑，只是一个大概框架)
-          <ReactiveSequence name="CoinRevive">
-            <CheckCoinRemaining name=" " threshold="400" mode="greater" /> -->
-          </ReactiveSequence>
+          <!-- 使用金币复活逻辑尚未接入，保留为注释。 -->
         </ReactiveFallback>
       </ReactiveSequence>
 
@@ -51,7 +48,7 @@
         <CheckAmmoLow ammo_threshold="150" branch="NormalAmmoExchange" />
         <CheckCoinRemaining threshold="100" mode="greater" branch="NormalAmmoExchange" />
         <CheckNormalExchangeCooldown cooldown_seconds="5.0" branch="NormalAmmoExchange" />
-        <AccumulateAmmoPurchase step="50" />
+        <!-- Local purchase request node is not implemented in this package. -->
       </ReactiveSequence>
 
     </ReactiveFallback>

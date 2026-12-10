@@ -56,16 +56,16 @@
         
         <Sequence>
           <ReactiveSequence name="FallbackAmmoSupply">
-            <CheckAmmoLow ammo_threshold="50" barnch="FallbackAmmoSupply" />
-            <SendGoal name="" mode="mannual" x="2.65" y="2.20" /> 
+            <CheckAmmoLow ammo_threshold="50" branch="FallbackAmmoSupply" />
+            <SendGoal name="FallbackAmmoGoal" mode="manual" x="2.65" y="2.20" />
           </ReactiveSequence>
 
           <ReactiveSequence name="FallbackHealthRecovery">
             <CheckRetreatCondition name="CheckFallbackHealthRecovery" 
                                  health_threshold="50" 
                                  recovery_threshold="150"
-                                 branch="FallbackHealthRecovery">
-            <SendGoal name="" mode="mannual" x="2.65" y="2.20" />
+                                 branch="FallbackHealthRecovery" />
+            <SendGoal name="FallbackHealthGoal" mode="manual" x="2.65" y="2.20" />
           </ReactiveSequence>
         </Sequence>
       </ReactiveFallback>

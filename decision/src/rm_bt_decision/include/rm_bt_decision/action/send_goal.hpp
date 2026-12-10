@@ -24,7 +24,7 @@
 #include <mutex>
 #include <string>
 
-#include "bt_rm_decision/blackboard.hpp"
+#include "rm_bt_decision/blackboard.hpp"
 
 namespace rm_bt_decision
 {
@@ -74,7 +74,8 @@ private:
     std::mt19937 rng_{static_cast<unsigned>(
     std::chrono::steady_clock::now().time_since_epoch().count())};
     std::chrono::steady_clock::time_point last_switch_{};
-    std pair<int, int> cached_pose_;  // 缓存姿态
+    std::pair<double, double> cached_pose_{0.0, 0.0};  // 缓存姿态
+    bool cached_pose_valid_{false};
     int interval_sec_{8};   // 间隔秒数
 };
 

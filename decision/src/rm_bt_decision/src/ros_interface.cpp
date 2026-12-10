@@ -18,10 +18,6 @@ namespace rm_bt_decision {
 ros_interface::ros_interface(std::shared_ptr<Blackboard> & blackboard_ptr)
 : Node("ros_interface_bt", rclcpp::NodeOptions()), blackboard_(blackboard_ptr)
 {
-  auto node_ptr = rclcpp::Node::SharedPtr(this, [](rclcpp::Node *) {
-  });
-  this->declare_parameter<bool>("publish_area_markers", true);
-  param_manager_ = std::make_shared<ParamManager>(node_ptr);
 
   // 订阅全局信息话题
   team_info_sub = this->create_subscription<ros_interfaces::msg::TeamInformation>(
@@ -118,21 +114,6 @@ ros_interface::ros_interface(std::shared_ptr<Blackboard> & blackboard_ptr)
     }
   });
 
-  area_marker_timer_ = this->create_wall_timer(std::chrono::seconds(1), [this]() {
-    const bool publish_area_markers = this->get_parameter("publish_area_markers").as_bool();
-    if (publish_area_markers) {
-      area_visualizer_->publishAreaMarkers(this->now());
-      area_markers_published_ = true;
-    } else if (area_markers_published_) {
-      area_visualizer_->clearAreaMarkers(this->now());
-      area_markers_published_ = false;
-    }
-  });
-  if (this->get_parameter("publish_area_markers").as_bool()) {
-    area_visualizer_->publishAreaMarkers(this->now());
-    area_markers_published_ = true;
-  }
-
 }
 
 // 全局信息回调函数
@@ -141,6 +122,7 @@ void ros_interface::teamInfoCallback(const ros_interfaces::msg::TeamInformation:
   // 提取基地和前哨站血量
   blackboard_->set<int>("own_base_hp", static_cast<int>(msg->base_hp));
   blackboard_->set<int>("own_outpost_hp", static_cast<int>(msg->outpost_hp));
+  blackboard_->set<int>("own_outpost_health", static_cast<int>(msg->outpost_hp));
 
   // 处理队友信息
   ros_interfaces::msg::TeamInformation team_info = *msg;
@@ -324,6 +306,7 @@ void ros_interface::sentryOnlineCallback(const ros_interfaces::msg::SentryInfoOn
   // 存储哨兵在线状态信息
   blackboard_->set<float>("health", ((int)msg->self_health / 4));
   blackboard_->set<int>("ammo_remaining", static_cast<int>(msg->bullets_remaining));
+  blackboard_->set<int>("bullets_remaining", static_cast<int>(msg->bullets_remaining));
   blackboard_->set<int>("cooling_value", static_cast<int>(msg->cooling_value));
   blackboard_->set<int>("heat_limit", static_cast<int>(msg->heat_limit));
   blackboard_->set<int>("current_heat", static_cast<int>(msg->current_heat));

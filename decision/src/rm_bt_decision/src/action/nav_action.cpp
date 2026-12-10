@@ -5,6 +5,25 @@
 #include <sstream>
 
 namespace rm_bt_decision {
+SetNavMode::SetNavMode(const std::string & name, const BT::NodeConfiguration & config)
+: BT::SyncActionNode(name, config) {}
+BT::PortsList SetNavMode::providedPorts()
+{
+  return {BT::InputPort<std::string>("mode")};
+}
+BT::NodeStatus SetNavMode::tick()
+{
+  const auto mode = getInput<std::string>("mode");
+  if (!mode) return BT::NodeStatus::FAILURE;
+  const std::unordered_map<std::string, Sentry_BT::NavMode> modes{
+    {"PATROL", Sentry_BT::PATROL}, {"TRACING", Sentry_BT::TRACING},
+    {"RETREAT", Sentry_BT::RETREAT}, {"RESPONSE", Sentry_BT::RESPONSE},
+    {"MANUAL", Sentry_BT::MANUAL}};
+  const auto it = modes.find(mode.value());
+  if (it == modes.end()) return BT::NodeStatus::FAILURE;
+  config().blackboard->set<Sentry_BT::NavMode>("current_mode", it->second);
+  return BT::NodeStatus::SUCCESS;
+}
 // ------------------- CheckRetreatCondition -------------------
 CheckRetreatCondition::CheckRetreatCondition(const std::string & name, const BT::NodeConfiguration & config)
 : BT::ConditionNode(name, config)

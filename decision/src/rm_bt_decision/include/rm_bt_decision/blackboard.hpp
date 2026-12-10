@@ -23,23 +23,23 @@ public:
     // // 初始化黑板变量
 
     // // --- Stance Tree ---
-    // blackboard_->set<SentryStance>("desired_stance", SentryStance::DEFEND);  // 期望姿态
-    // blackboard_->set<bool>("manual_stance_override_active", false);          // 云台手强化姿态覆盖是否激活
-    // blackboard_->set<SentryStance>("manual_override_stance", SentryStance::ENHANCED_ATTACK);  // 云台手请求的强化姿态
-    // blackboard_->set<LifterPos>("desired_lifter_pos", LifterPos::TOP);       // 目标升降位置
-    // blackboard_->set<ControlMode>("control_mode", ControlMode::AUTO);        // 控制模式
-    // blackboard_->set("use_gyro_mode", false);                                // 小陀螺开关
-    // blackboard_->set("gyro_vel", 80.0f);                                     // 小陀螺转速(rpm)
+    blackboard_->set<SentryStance>("desired_stance", SentryStance::DEFEND);  // 期望姿态
+    blackboard_->set<bool>("manual_stance_override_active", false);          // 云台手强化姿态覆盖是否激活
+    blackboard_->set<SentryStance>("manual_override_stance", SentryStance::ENHANCED_ATTACK);  // 云台手请求的强化姿态
+    blackboard_->set<LifterPos>("desired_lifter_pos", LifterPos::TOP);       // 目标升降位置
+    blackboard_->set<ControlMode>("control_mode", ControlMode::AUTO);        // 控制模式
+    blackboard_->set("use_gyro_mode", false);                                // 小陀螺开关
+    blackboard_->set("gyro_vel", 80.0f);                                     // 小陀螺转速(rpm)
     blackboard_->set("current_in_tunnel", false);                            // 当前是否在隧道中
     blackboard_->set("tunnel_prepare_active", false);                        // 当前是否处于过洞准备场景
     blackboard_->set("tunnel_yaw_aligned", false);                           // 过洞航向是否已对齐
     blackboard_->set("time_accumulation", 0LL);                // 单次过洞累积时间
-    // blackboard_->set("tunnel_align_active", false);                           // 是否请求底盘航向对齐
-    // blackboard_->set("tunnel_align_angle_deg", 0.0f);                         // 底盘目标航向角(度)
-    // blackboard_->set("tunnel_ready", false);                                 // 航向和升降机构是否均已就绪
-    // blackboard_->set("attack_accumulated_time", 0.0);  // ATTACK累计停留时长(秒),用于效果下降判定
-    // blackboard_->set("defend_accumulated_time", 0.0);  // DEFEND累计停留时长(秒),用于效果下降判定
-    // blackboard_->set("move_accumulated_time", 0.0);    // MOVE累计停留时长(秒),用于效果下降判定
+    blackboard_->set("tunnel_align_active", false);                           // 是否请求底盘航向对齐
+    blackboard_->set("tunnel_align_angle_deg", 0.0f);                         // 底盘目标航向角(度)
+    blackboard_->set("tunnel_ready", false);                                 // 航向和升降机构是否均已就绪
+    blackboard_->set("attack_accumulated_time", 0.0);  // ATTACK累计停留时长(秒),用于效果下降判定
+    blackboard_->set("defend_accumulated_time", 0.0);  // DEFEND累计停留时长(秒),用于效果下降判定
+    blackboard_->set("move_accumulated_time", 0.0);    // MOVE累计停留时长(秒),用于效果下降判定
     
     // // --- Navigation Tree ---
     blackboard_->set<NavMode>("current_mode", NavMode::PATROL);                   // 当前模式
@@ -53,12 +53,12 @@ public:
     blackboard_->set("tunnel_escape_cmd_vel", geometry_msgs::msg::Twist());        // 隧道逃逸速度
     blackboard_->set("current_pose", geometry_msgs::msg::Pose());                 // 当前位姿缓存
     // blackboard_->set("manual_override_goal", rm_bt_decision::Point2D{0.0, 0.0, 0.0});  // 手动接管目标点
-    // blackboard_->set("hero_guard_active", false);                                 // 英雄守护模式
+    blackboard_->set("hero_guard_active", false);                                 // 英雄守护模式
     blackboard_->set("highland_reached_once", false);                             // 本局是否曾进入高地区域
     blackboard_->set("highland_fallback_active", false);                          // 未上高地兜底守护模式
     blackboard_->set("outpost_safe_cooldown_active", false);  // 前哨站安全期是否生效
     blackboard_->set("outpost_attack_active", false);    // 是否处于自动攻击前哨站阶段
-    // blackboard_->set("outpost_manual_attack_active", false);  // B键是否在自动流程结束后重新允许攻击
+    blackboard_->set("outpost_manual_attack_active", false);  // B键是否在自动流程结束后重新允许攻击
     blackboard_->set("outpost_retreat_active", false);        // 是否处于前哨专项撤退回血阶段
     blackboard_->set("outpost_enhanced_defend_active", false);  // 前哨撤退的5秒强化防御窗口
     blackboard_->set("outpost_retreat_count", 0);              // 本局前哨自动撤退累计次数
@@ -76,7 +76,8 @@ public:
     // // --- Team Info ---
     blackboard_->set("allies_info", std::vector<AllyRobotInfo>());  // 队友信息列表
     blackboard_->set("own_base_hp", 3000);                          // 基地血量
-    blackboard_->set("own_outpost_hp", 1500);                   // 前哨站血量
+    blackboard_->set("own_outpost_hp", 1500);
+    blackboard_->set("own_outpost_health", 1500);                   // 前哨站血量
 
     // // --- Game Info ---
     blackboard_->set("game_time_remaining", 420);   // 比赛剩余时间（秒）
@@ -94,18 +95,27 @@ public:
     // blackboard_->set("enemies_info", std::vector<EnemyRobotInfo>());  // 敌方信息列表
 
     // // // --- Sentry Offline Info ---
-    // // blackboard_->set("target_valid", false);                                     // 目标锁定状态
-    // // blackboard_->set("gimbal_yaw", 0.0f);                                        // 云台偏航角
-    // // blackboard_->set<LifterPos>("lifter_current_pos", LifterPos::TOP);           // 升降机构当前位置
-    // // blackboard_->set("is_transformable", true);                                  // 是否可变形
-    // // blackboard_->set("transform_state", 0.0f);                                   // 变形状态
-    // // blackboard_->set("target_pose", geometry_msgs::msg::Pose());                 // 目标位置
-    // // blackboard_->set("target_armor_id", -1);                                     // 目标装甲板ID
-    // // blackboard_->set<uint8_t>("capacitor_capacity", static_cast<uint8_t>(100));  // 电容容量百分比
+    // blackboard_->set("target_valid", false);                                     // 目标锁定状态
+    // blackboard_->set("gimbal_yaw", 0.0f);                                        // 云台偏航角
+    // blackboard_->set<LifterPos>("lifter_current_pos", LifterPos::TOP);           // 升降机构当前位置
+    // blackboard_->set("is_transformable", true);                                  // 是否可变形
+    // blackboard_->set("transform_state", 0.0f);                                   // 变形状态
+    // blackboard_->set("target_pose", geometry_msgs::msg::Pose());                 // 目标位置
+    // blackboard_->set("target_armor_id", -1);                                     // 目标装甲板ID
+    // blackboard_->set<uint8_t>("capacitor_capacity", 100);  // 电容容量百分比
 
     // // --- Sentry Online Info ---
     blackboard_->set("health", 100.0f);                   // 初始生命值(百分比)
-    blackboard_->set("ammo_remaining", 300);           // 剩余子弹数量
+    blackboard_->set("ammo_remaining", 300);
+    blackboard_->set("bullets_remaining", 300);
+    blackboard_->set("bullets_remaining", 300);
+    blackboard_->set("own_outpost_health", 1500);
+    blackboard_->set("tactical_mode", TacticalMode::BALANCED);
+    blackboard_->set("fort_occupation_status", 0);
+    blackboard_->set("pitch_mode", PitchPos::DOWN);
+    blackboard_->set("scan_yaw_min_deg", 0.0f);
+    blackboard_->set("scan_yaw_max_deg", 0.0f);
+    blackboard_->set("use_limited_scan", false);           // 剩余子弹数量
     blackboard_->set("cooling_value", 0);                 // 冷却值
     blackboard_->set("heat_limit", 0);                    // 热量上限
     blackboard_->set("current_heat", 0);                  // 当前热量
@@ -127,10 +137,10 @@ public:
     // blackboard_->set<int>("enhanced_attack_remaining_time", 15);   // 强化攻击剩余可用时间(秒),每局上限15s
     // blackboard_->set<int>("enhanced_defend_remaining_time", 15);   // 强化防御剩余可用时间(秒),每局上限15s
     // blackboard_->set<int>("enhanced_move_remaining_time", 15);     // 强化移动剩余可用时间(秒),每局上限15s
-    // blackboard_->set<bool>("current_stance_is_enhanced", false);  // 当前姿态是否处于强化状态
-    // blackboard_->set<bool>("current_stance_is_weakened", false);  // 当前姿态是否处于削弱状态
+    blackboard_->set<bool>("current_stance_is_enhanced", false);  // 当前姿态是否处于强化状态
+    blackboard_->set<bool>("current_stance_is_weakened", false);  // 当前姿态是否处于削弱状态
     blackboard_->set<EnergyRatio>("energy_ratio", EnergyRatio::ABOVE_100);  // 底盘当前剩余能量
-    // blackboard_->set<SentryStance>("current_stance", SentryStance::MOVE);   // 当前姿态
+    blackboard_->set<SentryStance>("current_stance", SentryStance::MOVE);   // 当前姿态
   }
 
   template <typename T> void set(const std::string & key, const T & value) { blackboard_->set(key, value); }

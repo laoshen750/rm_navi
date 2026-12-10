@@ -7,11 +7,14 @@
 
 #include <memory>
 
-#include "rm_bt_interfaces/msg/robot_status.hpp"
-#include "rm_bt_interfaces/msg/game_status.hpp"
+#include "ros_interfaces/msg/team_information.hpp"
+#include "ros_interfaces/msg/game_info.hpp"
+#include "ros_interfaces/msg/radar_info.hpp"
+#include "ros_interfaces/msg/sentry_info_offline.hpp"
+#include "ros_interfaces/msg/sentry_info_online.hpp"
+#include "ros_interfaces/msg/behavior.hpp"
 
 #include "rm_bt_decision/blackboard.hpp"
-#include "rm_bt_decision/param_manager.hpp"
 #include "rm_bt_decision/utils/tf_utils.hpp"
 
 namespace rm_bt_decision {
@@ -20,15 +23,15 @@ class ros_interface : public rclcpp::Node
 private:
   rclcpp::Subscription<ros_interfaces::msg::TeamInformation>::SharedPtr team_info_sub;
   rclcpp::Subscription<ros_interfaces::msg::GameInfo>::SharedPtr game_info_sub;
+  rclcpp::Subscription<ros_interfaces::msg::RadarInfo>::SharedPtr radar_info_sub;
+  rclcpp::Subscription<ros_interfaces::msg::SentryInfoOffline>::SharedPtr sentry_offline_sub;
+  rclcpp::Subscription<ros_interfaces::msg::SentryInfoOnline>::SharedPtr sentry_online_sub;
 
   rclcpp::Publisher<ros_interfaces::msg::Behavior>::SharedPtr behavior_pub;
   rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_sub;
 
   rclcpp::TimerBase::SharedPtr timer_;
-  rclcpp::TimerBase::SharedPtr area_marker_timer_;
   std::shared_ptr<Blackboard> blackboard_;
-  std::shared_ptr<ParamManager> param_manager_;
-  bool area_markers_published_{false};
 
 
   // 回调函数声明
@@ -42,7 +45,6 @@ public:
   ros_interface(std::shared_ptr<Blackboard> & blackboard_ptr);
   ~ros_interface() override = default;
 
-  std::shared_ptr<ParamManager> getParamManager() const { return param_manager_; }
 
 };
 }  // namespace rm_bt_decision

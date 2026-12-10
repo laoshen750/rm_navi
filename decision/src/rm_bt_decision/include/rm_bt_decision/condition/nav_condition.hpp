@@ -14,10 +14,18 @@
 #include "rm_bt_decision/ros_interface.hpp"
 #include "rm_bt_decision/utils/area.hpp"
 #include <behaviortree_cpp_v3/condition_node.h>
+#include <behaviortree_cpp_v3/action_node.h>
 #include <chrono>
 #include <limits>
 
 namespace rm_bt_decision {
+class SetNavMode : public BT::SyncActionNode
+{
+public:
+  SetNavMode(const std::string & name, const BT::NodeConfiguration & config);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
 class CheckRetreatCondition : public BT::ConditionNode
 {
 public:

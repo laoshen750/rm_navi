@@ -20,6 +20,6 @@ namespace rm_bt_decision{
     float last_health_ = 100.0f;
     bool health_initialized_ = false;
     std::chrono::steady_clock::time_point last_tick_time_ ;
-  }
+    };
 
 } // namespace rm_bt_decision
