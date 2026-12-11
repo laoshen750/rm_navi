@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Groot 1 / BehaviorTree.CPP v3: node models mirror providedPorts(). -->
+<root main_tree_to_execute="StanceTree">
+  <BehaviorTree ID="StanceTree">
+    <ReactiveFallback name="StanceTreeRoot">
+      <Inverter>
+        <Action ID="UpdateStanceDuration" />
+      </Inverter>
+
+      <ReactiveSequence name="DEFEND_STANCE">
+        <ReactiveSequence name="Check_DEFFEND">
+          <Condition ID="CheckStanceEffectLimit" name="CheckDefendEffectLimit" target_stance="DEFEND"/>
+          <Condition ID="CheckStanceCooldown"/>
+        </ReactiveSequence>
+
+        <Fallback name="StanceSelector">
+          <!-- 敌方区域受击强化防御 -->
+          <!-- 能切换到防御姿态就马上切，连续5s不掉血就退出 -->
+          <ReactiveSequence>
+            <Condition ID="CheckEnemyDefenseHealthDrop" stable_seconds="5.0"/>
+            <Condition ID="CheckShouldEnhanceStance" target_stance="DEFEND"/>
+            <Action ID="ChangeStance" stance="ENHANCED_DEFEND"/>
+          </ReactiveSequence>
+
+          <!-- 前哨强化防御 -->
+          <!-- 当前节点的逻辑是前哨撤退时间超过阈值则进入强化防御 -->
+          <ReactiveSequence>
+            <Fallback  name="OutpostEnhancedDefendTriggerSelector">
+              <Condition ID="CheckOutpostAttackState" name="CheckOutpostAttackState" state="enhanced_defend"/>
+              <Condition ID="CheckOutpostLowHealthDefend" name="CheckOutpostLowHealthDefend" health_drop_threshold="5" hold_seconds="5.0" goal_distance_threshold="0.5"/>
+              <Condition ID="CheckShouldEnhanceStance" target_stance="DEFEND"/>
+            </Fallback>
+            <Action ID="ChangeStance" name="ChangeStanceOutpostRetreatEnhancedDefend"
+                        stance="ENHANCED_DEFEND"/>
+          </ReactiveSequence>
+
+          <!-- 过洞时防御 -->
+          <ReactiveSequence name="TunnelDefendStance">
+            <Condition ID="CheckTunnelDeformation" />
+            <Action ID="ChangeStance" stance="ENHANCED_DEFEND"/>
+          </ReactiveSequence>
+
+          <!-- 交战防御 -->
+          <ReactiveSequence name="EngagedDefendStance">
+            <Fallback>
+              <Condition ID="CheckEngagedStatus" name="CheckEngagedStatus"/>
+              <Condition ID="CheckHealth" name="CheckHealth" threshold="50" mode="less"/>
+              <Condition ID="CheckOutpostAttackState" name="CheckOutpostAttackState" state="retreat"/>
+            </Fallback>
+             
+             <Action ID="ChangeStance" name="ChangeStance" stance="DEFEND"/>
+          </ReactiveSequence>
+        </Fallback>
+      </ReactiveSequence>
+
+      <!-- 攻击姿态 --> <!-- 交战、前哨目标、进入敌堡、热量 --> 
+      <ReactiveSequence name="ATTACK_STANCE">
+        <ReactiveSequence name="Check_ATTACK">
+          <Condition ID="CheckStanceEffectLimit" target_stance="ATTACK"/>
+          <Condition ID="CheckStanceCooldown"/>
+        </ReactiveSequence>
+
+        <Fallback>
+          <!-- 绝对攻击 -->
+           <ReactiveFallback name="AbsoluteAttackBranch">
+            <!-- 前哨站特殊响应:云台抬起且进入交战状态后优先消耗强化攻击时长,不可用则回退普通攻击。 -->
+            <Sequence name="OutpostEnhancedAttackBranch">
+              <Condition ID="CheckOutpostTarget" goal_distance_threshold="0.5"
+                                require_pitch_up="true"
+                                branch="OutpostEnhancedAttackBranch"/>
+              <Fallback name="OutpostAttackStanceSelector">
+                <Sequence name="TryOutpostEnhancedAttack">
+                  <Condition ID="CheckEngagedStatus" expected="true" branch="OutpostAttack_Engaged"/>
+                  <Condition ID="CheckShouldEnhanceStance"
+                    target_stance="ATTACK"
+                    accumulated_threshold="170"
+                    fallback_game_time="60"
+                    min_remaining_sec="1"
+                    force_if_available="true"
+                    branch="OutpostAttack_Enhanced"/>
+                  <Action ID="ChangeStance" name="ChangeStanceOutpostEnhancedAttack" stance="ENHANCED_ATTACK"/>
+                </Sequence>
+                <Action ID="ChangeStance" name="ChangeStanceOutpostAttack" stance="ATTACK"/>
+              </Fallback>
+            </Sequence>
+
+            <!-- 热量太高进入强化进攻状态 -->
+            <Sequence name="HeatAttackBranch">
+              <Condition ID="CheckHeat" threshold="200" mode="greater" branch="HeatAttackBranch"/>
+              <Fallback name="AbsoluteAttackStanceSelector">
+                <Sequence name="TryEnhancedAttack">
+                  <Condition ID="CheckShouldEnhanceStance"
+                    target_stance="ATTACK"
+                    accumulated_threshold="170"
+                    fallback_game_time="60"
+                    min_remaining_sec="1"
+                    branch="AbsoluteAttack_Enhanced"/>
+                  <Action ID="ChangeStance" name="ChangeStanceAbsoluteEnhancedAttack" stance="ENHANCED_ATTACK"/>
+                </Sequence>
+                <Action ID="ChangeStance" name="ChangeStanceAbsoluteAttack" stance="ATTACK"/>
+              </Fallback> 
+            </Sequence>
+          </ReactiveFallback>         
+              
+          <!-- 常规攻击状态 -->
+          <Sequence name="CombatAttackBranch">
+            <Condition ID="CheckEngagedStatus" expected="true" branch="CombatAttackBranch"/>
+            <Condition ID="CheckHealth" threshold="50" mode="greater" branch="CombatAttackBranch"/>
+            <Fallback name="CombatAttackStanceSelector">
+              <Sequence name="TryEnhancedAttack">
+                <Condition ID="CheckShouldEnhanceStance"
+                  target_stance="ATTACK"
+                  accumulated_threshold="170"
+                  fallback_game_time="60"
+                  min_remaining_sec="1"
+                  branch="CombatAttack_Enhanced"/>
+                <Action ID="ChangeStance" name="ChangeStanceCombatEnhancedAttack" stance="ENHANCED_ATTACK"/>
+              </Sequence>
+              <Action ID="ChangeStance" name="ChangeStanceCombatAttack" stance="ATTACK"/>
+            </Fallback>
+          </Sequence>
+        </Fallback>
+      </ReactiveSequence>
+    </ReactiveFallback>
+  </BehaviorTree>
+
+  <!-- Groot适配 -->
+  <TreeNodesModel>
+    <Action ID="ChangeStance">
+      <input_port name="stance" type="std::string">Target stance: ATTACK/DEFEND/MOVE/ENHANCED_ATTACK/ENHANCED_DEFEND/ENHANCED_MOVE</input_port>
+    </Action>
+    <Condition ID="CheckEnemyDefenseHealthDrop">
+      <input_port name="stable_seconds" type="double" default="5.0">Stable-health duration before response exits</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckEngagedStatus">
+      <input_port name="expected" type="bool" default="true">Expected engaged status</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckHealth">
+      <input_port name="threshold" type="float" default="50.0">Health threshold</input_port>
+      <input_port name="mode" type="std::string" default="greater">greater/less</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckHeat">
+      <input_port name="threshold" type="float" default="200.0">Heat threshold</input_port>
+      <input_port name="mode" type="std::string" default="greater">greater/less</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckOutpostAttackState">
+      <input_port name="state" type="std::string">Outpost strategy state to check</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckOutpostLowHealthDefend">
+      <input_port name="health_drop_threshold" type="float" default="5.0">Health drop from target baseline for one-shot defend</input_port>
+      <input_port name="hold_seconds" type="double" default="5.0">Fixed enhanced-defend duration</input_port>
+      <input_port name="goal_distance_threshold" type="float" default="0.5">Enemy outpost goal threshold</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckOutpostTarget">
+      <input_port name="goal_distance_threshold" type="float" default="0.8">Goal close-to-outpost threshold</input_port>
+      <input_port name="require_pitch_up" type="bool" default="false">Require gimbal pitch mode to be UP</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckShouldEnhanceStance">
+      <input_port name="target_stance" type="std::string">Target stance: ATTACK/DEFEND/MOVE</input_port>
+      <input_port name="accumulated_threshold" type="int" default="170">Accumulated time threshold for level-1 trigger (sec)</input_port>
+      <input_port name="fallback_game_time" type="int" default="60">Game time threshold for level-2 trigger (sec)</input_port>
+      <input_port name="min_remaining_sec" type="int" default="1">Minimum enhanced stance quota (sec)</input_port>
+      <input_port name="force_if_available" type="bool" default="false">Enhance whenever energy and quota are available</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckStanceCooldown">
+      <input_port name="cooldown" type="double" default="5.0">Cooldown seconds between stance changes</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckStanceEffectLimit">
+      <input_port name="target_stance" type="std::string" default="ATTACK">Target stance to check</input_port>
+      <input_port name="max_time_sec" type="int" default="180">Max accumulated seconds</input_port>
+    </Condition>
+    <Condition ID="CheckTunnelDeformation" />
+    <Action ID="UpdateStanceDuration" />
+  </TreeNodesModel>
+</root>
+<!-- ChangeStance节点并不会直接转换姿态，而是将改变期望姿态；最终的姿态转换还是由ROS interface发布 -->

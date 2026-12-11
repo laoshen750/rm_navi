@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Groot 1 / BehaviorTree.CPP v3: node models mirror providedPorts(). -->
+<root main_tree_to_execute="MainTree">
+  <include path="recovery_tree.xml"/>
+  <BehaviorTree ID="MainTree">
+    <!-- BT/Groot requires one root: refresh state before selecting navigation. -->
+    <ReactiveSequence name="NavigationRoot">
+      <!-- 公共状态更新 -->
+      <ReactiveSequence name="MainReactiveSequence">
+        <!-- 每次tick更新前哨站攻击状态（会更新NavMode） -->
+        <!-- 该节点会检查game_status == 4 -->
+        <ForceSuccess>
+          <Condition ID="UpdateOutpostAttackState" name="UpdateOutpostAttackState"
+                                    retreat_health_threshold="50"
+                                    recovery_health_threshold="150"
+                                    enhanced_defend_seconds="5.0"
+                                    max_retreat_count="3"
+                                    branch="OutpostAttackState"/>
+        </ForceSuccess>
+    
+        <!-- 更新高地兜底状态 -->
+        <ForceSuccess>
+          <Condition ID="UpdateHighlandFallbackState" name="UpdateHighlandFallbackState"
+                                       cutoff_remaining="340"/>
+        </ForceSuccess>
+      </ReactiveSequence>
+
+      <!-- 根据优先级选择导航任务 -->
+      <Fallback name="MainReactiveFallback">
+        <!-- 隧道recovery子树 -->
+        <SubTree ID="TunnelRecoverySubTree" 
+                  _shared_blackboard="true" />
+
+        <!-- 前哨撤退 -->
+        <ReactiveSequence name="OutpostRecovery">
+          <Condition ID="CheckOutpostAttackState" name="CheckOutpostRetreatActive" 
+                                   state="retreat" 
+                                   branch="Priority0OutpostRecovery"/>
+          <Action ID="SetNavMode" name="SetOutpostRetreatNavMode" mode="RETREAT"/>
+          <Action ID="SendGoal" name="SendOutpostRetreatNavGoal" mode="nav_mode"/>
+        </ReactiveSequence>
+
+        <!-- 高地兜底 -->
+        <ReactiveFallback name="HighlandFallbackBackline">
+          <Condition ID="CheckHighlandFallbackActive" name="CheckHighlandFallbackActive"/>
+          <!-- 若开局长时间无法上高地说明敌方实力较强，这里最好做兵种跟踪（比如跟踪对方步兵） -->
+          <!-- 但是目前不能和自瞄雷达交互，只能把兜底策略设置为补充弹药和定点巡逻 -->
+          <ReactiveSequence name="TrackPatrol">
+            <Condition ID="GetGameStatus" name="CheckHp" 
+                           token_key="health" 
+                           threshold_value="50"/>
+            <Condition ID="GetGameStatus" name="CheckAmmo" 
+                           token_key="ammo_remaining" 
+                           threshold_value="50"/>
+        
+            <Action ID="SetNavMode" name="SetTrackPatrolNavMode" mode="PATROL"/>
+            <Action ID="SendGoal" name="SendTrackPatrolNavGoal" mode="nav_mode"/>
+          </ReactiveSequence>
+        
+          <Sequence>
+            <ReactiveSequence name="FallbackAmmoSupply">
+              <Condition ID="CheckAmmoLow" ammo_threshold="50" branch="FallbackAmmoSupply"/>
+              <Action ID="SendGoal" name="FallbackAmmoGoal" mode="manual" x="2.65" y="2.20"/>
+            </ReactiveSequence>
+
+            <ReactiveSequence name="FallbackHealthRecovery">
+              <Condition ID="CheckRetreatCondition" name="CheckFallbackHealthRecovery" 
+                                   health_threshold="50" 
+                                   recovery_threshold="150"
+                                   branch="FallbackHealthRecovery"/>
+              <Action ID="SendGoal" name="FallbackHealthGoal" mode="manual" x="2.65" y="2.20"/>
+            </ReactiveSequence>
+          </Sequence>
+        </ReactiveFallback>
+
+        <!-- 自动前哨攻击贯穿全场 -->
+        <ReactiveSequence name="Priority1AutoOutpostAttack">
+            <Condition ID="CheckGameTimeWindow" name="CheckAutoOutpostAttackWindow"
+                                 min_remaining="0"
+                                 max_remaining="420"
+                                 require_game_started="false"
+                                 branch="Priority1AutoOutpostAttack"/>
+            <Condition ID="CheckOutpostAttackState" name="CheckAutoOutpostAttackActive"
+                                     state="auto_attack"
+                                     branch="Priority1AutoOutpostAttack"/>
+            <Action ID="SetNavMode" name="SetAutoOutpostResponseNavMode" mode="RESPONSE"/>
+            <Action ID="SendGoal" mode="nav_goal"/>
+        </ReactiveSequence>
+
+        <!-- 中期补给 -->
+         <ReactiveSequence name="Priority2MidSupplyWindow">
+            <Condition ID="CheckGameTimeWindow" name="CheckMidSupplyWindow"
+                                 min_remaining="150"
+                                 max_remaining="180"
+                                 require_game_started="false"
+                                 branch="Priority2MidSupplyWindow"/>
+
+            <ReactiveFallback name="MidSupplySelector">
+              <ReactiveSequence name="MidHealthSupply">
+                <Condition ID="CheckRetreatCondition" name="CheckMidHealthSupplyCondition"
+                                       health_threshold="50"
+                                       recovery_threshold="90"
+                                       branch="MidHealthSupply"/>
+                <Action ID="SetNavMode" name="SetMidHealthRetreatNavMode" mode="RETREAT"/>
+                <Action ID="SendGoal" name="SendGlobalHealthRetreatNavGoal" mode="nav_mode"/>
+              </ReactiveSequence>
+              <ReactiveSequence name="MidAmmoSupply">
+                <Condition ID="CheckAmmoLow" ammo_threshold="100" branch="MidAmmoSupply"/>
+                <ReactiveFallback name="MidAmmoSupplyZoneSelector">
+                  <ReactiveSequence name="MidOwnDefenseHomeSupply">
+                    <Action ID="SetNavMode" name="SetMidAmmoRetreatNavMode" mode="RETREAT"/>
+                    <Action ID="SendGoal" name="SendGlobalHealthRetreatNavGoal" mode="nav_mode"/>
+                  </ReactiveSequence>
+                </ReactiveFallback>
+              </ReactiveSequence>
+            </ReactiveFallback>
+          </ReactiveSequence>
+
+        <!-- 全局资源供给 -->
+        <ReactiveSequence name="Priority3GlobalResourceAnd">
+          <ReactiveFallback name="GlobalResourceAndEarlySpecialSelector">
+              <ReactiveSequence name="GlobalHealthRecovery">
+                <Condition ID="CheckRetreatCondition" name="CheckGlobalHealthRecoveryCondition"
+                                       health_threshold="50"
+                                       recovery_threshold="150"
+                                       branch="GlobalHealthRecovery"/>
+                <Action ID="SetNavMode" name="SetGlobalHealthRetreatNavMode" mode="RETREAT"/>
+                <Action ID="SendGoal" name="SendGlobalHealthRetreatNavGoal" mode="nav_mode"/>
+              </ReactiveSequence>
+
+              <ReactiveSequence name="GlobalAmmoSupply">
+                <Condition ID="CheckAmmoLow" ammo_threshold="50" branch="GlobalAmmoSupply"/>
+                <ReactiveSequence name="GlobalHomeAmmoSupply">
+                  <Action ID="SetNavMode" name="SetGlobalAmmoRetreatNavMode" mode="RETREAT"/>
+                  <Action ID="SendGoal" name="SendGlobalHealthRetreatNavGoal" mode="nav_mode"/>
+                </ReactiveSequence>
+              </ReactiveSequence>
+          </ReactiveFallback>
+        </ReactiveSequence>
+
+        <!-- 全局兜底逻辑，己方半场巡逻 -->
+        <Sequence name="Priority5PatrolTrack">
+          <Action ID="SetNavMode" name="SetPriority5PatrolTrackNavMode" mode="PATROL"/>
+          <Action ID="SendGoal" name="SendPriority5PatrolTrackNavGoal" mode="nav_goal"/>
+        </Sequence>
+      </Fallback>
+    </ReactiveSequence>
+  </BehaviorTree>
+
+  <!-- Groot适配 -->
+  <TreeNodesModel>
+    <Condition ID="CheckAmmoLow">
+      <input_port name="ammo_threshold" type="int" default="100">Low ammo threshold</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckGameTimeWindow">
+      <input_port name="min_remaining" type="int" default="0">Minimum remaining match time, inclusive</input_port>
+      <input_port name="max_remaining" type="int" default="420">Maximum remaining match time, inclusive</input_port>
+      <input_port name="require_game_started" type="bool" default="true">Require referee game_status == 4</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckHighlandFallbackActive">
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckOutpostAttackState">
+      <input_port name="state" type="std::string">Outpost strategy state to check</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckRetreatCondition">
+      <input_port name="health_threshold" type="float" />
+      <input_port name="recovery_threshold" type="float" />
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="GetGameStatus">
+      <input_port name="token_key" type="std::string" />
+      <input_port name="threshold_value" type="int" />
+    </Condition>
+    <Action ID="SendGoal">
+      <input_port name="mode" type="std::string" />
+      <input_port name="x" type="double" default="2.0">Target x in frame_id</input_port>
+      <input_port name="y" type="double" default="1.6">Target y in frame_id</input_port>
+      <input_port name="max_time_s" type="double" default="30.0">Max duration before FAILURE</input_port>
+      <input_port name="frame_id" type="std::string" default="map">Target frame</input_port>
+      <input_port name="max_abs_coord" type="double" default="50.0">Reject |x| or |y| beyond this</input_port>
+    </Action>
+    <Action ID="SetNavMode">
+      <input_port name="mode" type="std::string" />
+    </Action>
+    <Condition ID="UpdateHighlandFallbackState">
+      <input_port name="cutoff_remaining" type="int" default="340">Enable fallback at or below this remaining match time</input_port>
+    </Condition>
+    <Condition ID="UpdateOutpostAttackState">
+      <input_port name="retreat_health_threshold" type="float" default="25.0">Retreat threshold of sentry health percentage</input_port>
+      <input_port name="recovery_health_threshold" type="float" default="90.0">Health percentage required to finish retreat</input_port>
+      <input_port name="enhanced_defend_seconds" type="double" default="5.0">Enhanced defend duration for each retreat</input_port>
+      <input_port name="max_retreat_count" type="int" default="3">Maximum automatic outpost retreat count</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Action ID="TunnelTimeoutBackoutAction">
+      <input_port name="timeout_s" type="double" default="6.0">Time in tunnel before backout starts</input_port>
+      <input_port name="max_backout_s" type="double" default="12.0">Maximum backout duration</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Action>
+  </TreeNodesModel>
+</root>

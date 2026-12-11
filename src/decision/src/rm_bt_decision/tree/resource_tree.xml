@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Groot 1 / BehaviorTree.CPP v3: node models mirror providedPorts(). -->
+<root main_tree_to_execute="ResourceTree">
+  <BehaviorTree ID="ResourceTree">
+    <ReactiveFallback name="ResourcePriorityRoot">
+
+      <!-- P0: 复活（最高优先级） -->
+      <ReactiveSequence name="ReviveBranch">
+        <Condition ID="CheckHealth" threshold="0" mode="less" branch="ReviveBranch"/>
+        <ReactiveFallback>
+          <!-- 免费复活优先 -->
+          <Sequence name="FreeRevive">
+            <Condition ID="CheckCanFreeResurrect" />
+            <Action ID="RequestReviveAction" revive_type="free"/>
+          </Sequence>
+
+          <!-- 使用金币复活逻辑尚未接入，保留为注释。 -->
+        </ReactiveFallback>
+      </ReactiveSequence>
+
+      <!-- 此处设计为资源恢复的决策与执行动作分开，此决策树只负责判断是否到达补给，是否符合远程兑换条件；决策由主树作出 -->
+      <ReactiveSequence name="RemoteHealthExchangeBranch">
+        <Condition ID="CheckEngagedStatus" expected="false" branch="RemoteHealthExchange"/>
+        <Condition ID="CheckHealth" threshold="30" mode="less" branch="RemoteHealthExchange"/>
+        <Condition ID="CheckCoinRemaining" threshold="100" mode="greater" branch="RemoteHealthExchange"/>
+        <Condition ID="CheckRemoteExchangeCooldown" cooldown_seconds="10.0"
+                                     exchange_count_key="remote_health_exchange_count"/>
+        <Action ID="RequestRemoteHealthExchangeAction" />
+      </ReactiveSequence>
+
+      <!-- 远程弹药兑换（脱战 + 弹药&lt;150 + 金币&gt;=150 + 6s冷却 + 有剩余次数） -->
+      <ReactiveSequence name="RemoteAmmoExchangeBranch">
+        <Condition ID="CheckEngagedStatus" expected="false" branch="RemoteAmmoExchange"/>
+        <Condition ID="CheckAmmoLow" ammo_threshold="50" branch="RemoteAmmoExchange"/>
+        <Condition ID="CheckCoinRemaining" threshold="100" mode="greater" branch="RemoteAmmoExchange"/>
+        <Condition ID="CheckRemainingAmmoExchange" branch="RemoteAmmoExchange"/>
+        <Condition ID="CheckRemoteExchangeCooldown" cooldown_seconds="8.0"
+                                     exchange_count_key="remote_ammo_exchange_count"/>
+        <Action ID="RequestRemoteAmmoExchangeAction" />
+      </ReactiveSequence>
+
+      <!-- 普通补给点弹药兑换（己方补给区或前哨站增益 + 弹药&lt;100 + 金币&gt;=100） -->
+      <ReactiveSequence name="NormalAmmoExchangeBranch">
+        <ReactiveFallback name="NormalAmmoExchangeConditions">
+          <Condition ID="CheckInZone" zone_name="own_supply_zone" branch="NormalAmmoExchange"/>
+          <Condition ID="CheckInZone" zone_name="own_outpost_zone" branch="NormalAmmoExchange"/>
+        </ReactiveFallback>
+        <Condition ID="CheckAmmoLow" ammo_threshold="150" branch="NormalAmmoExchange"/>
+        <Condition ID="CheckCoinRemaining" threshold="100" mode="greater" branch="NormalAmmoExchange"/>
+        <Condition ID="CheckNormalExchangeCooldown" cooldown_seconds="5.0" branch="NormalAmmoExchange"/>
+        <!-- Local purchase request node is not implemented in this package. -->
+      </ReactiveSequence>
+
+    </ReactiveFallback>
+  </BehaviorTree>
+
+  <!-- Groot适配 -->
+  <TreeNodesModel>
+    <Condition ID="CheckAmmoLow">
+      <input_port name="ammo_threshold" type="int" default="100">Low ammo threshold</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckCanFreeResurrect" />
+    <Condition ID="CheckCoinRemaining">
+      <input_port name="threshold" type="int" default="10">Gold threshold</input_port>
+      <input_port name="mode" type="std::string" default="greater">greater or less</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckEngagedStatus">
+      <input_port name="expected" type="bool" default="true">Expected engaged status</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckHealth">
+      <input_port name="threshold" type="float" default="50.0">Health threshold</input_port>
+      <input_port name="mode" type="std::string" default="greater">greater/less</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckInZone">
+      <input_port name="zone_name" type="std::string" default="">own_supply_zone/enemy_supply_zone</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckNormalExchangeCooldown">
+      <input_port name="cooldown_seconds" type="double" default="1.5">Cooldown after normal exchange</input_port>
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckRemainingAmmoExchange">
+      <input_port name="branch" type="std::string" default="">Branch/sequence tag for logging</input_port>
+    </Condition>
+    <Condition ID="CheckRemoteExchangeCooldown">
+      <input_port name="cooldown_seconds" type="double" default="6.0">Cooldown after exchange</input_port>
+      <input_port name="exchange_count_key" type="std::string" default="remote_ammo_exchange_count">Blackboard key for successful exchange count</input_port>
+    </Condition>
+    <Action ID="RequestRemoteAmmoExchangeAction" />
+    <Action ID="RequestRemoteHealthExchangeAction" />
+    <Action ID="RequestReviveAction">
+      <input_port name="revive_type" type="std::string" default="free">free or instant</input_port>
+      <input_port name="max_instant_revive_count" type="int" default="1">Max instant revive request count</input_port>
+    </Action>
+  </TreeNodesModel>
+</root>
