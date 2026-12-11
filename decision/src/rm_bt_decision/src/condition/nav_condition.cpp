@@ -1,3 +1,4 @@
+#include "rm_bt_decision/utils/log.hpp"
 #include "rm_bt_decision/condition/nav_condition.hpp"
 #include "rm_bt_decision/utils/area.hpp"
 #include <cmath>

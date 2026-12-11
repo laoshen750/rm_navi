@@ -18,8 +18,6 @@
 #include "behaviortree_cpp_v3/condition_node.h"
 #include "rclcpp/rclcpp.hpp"
 
-#include "rm_bt_interfaces/msg/game_status.hpp"
-#include "rm_bt_interfaces/msg/robot_status.hpp"
 #include "rm_bt_decision/utils/nav_zone.hpp"
 
 #include <atomic>
@@ -34,18 +32,18 @@ public:
   GetGameStatus(const std::string &name, const BT::NodeConfiguration &config);
 
   static BT::PortsList providedPorts() {
-    return { 
+    return {
       BT::InputPort<std::string>("token_key"),
-      BT::InputPort<int>("threshold_value");
+      BT::InputPort<int>("threshold_value")
     };
   }
 
-  BT::NodeStatus tick(){}
+  BT::NodeStatus tick() override;
 
 private:
-  BT::NodeStatus ReadGameStatus(){}
 
   rclcpp::Node::SharedPtr node_;
 };
 
-} 
+}
+#endif  // RM_BT_DECISION_GAME_STATUS

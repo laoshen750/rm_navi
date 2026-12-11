@@ -4,6 +4,8 @@
 */
 
 #include "rm_bt_decision/bt_manager.hpp"
+#include "rm_bt_decision/action/nav_action.hpp"
+#include "rm_bt_decision/condition/get_game_status.hpp"
 #include "rm_bt_decision/action/change_stance_action.hpp"
 #include "rm_bt_decision/action/recovery_action.hpp"
 #include "rm_bt_decision/action/resource_action.hpp"
@@ -37,6 +39,7 @@ bool BTManager::initialize(
 void BTManager::registerNodes()
 {
   // Register only nodes with implementations in this package.
+  factory_.registerNodeType<GetGameStatus>("GetGameStatus");
   factory_.registerNodeType<CheckRetreatCondition>("CheckRetreatCondition");
   factory_.registerNodeType<CheckGameTimeWindow>("CheckGameTimeWindow");
   factory_.registerNodeType<CheckBigEnergyActive>("CheckBigEnergyActive");

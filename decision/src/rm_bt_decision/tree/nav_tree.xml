@@ -45,10 +45,10 @@
         <ReactiveSequence name="TrackPatrol">
           <GetGameStatus name="CheckHp" 
                          token_key="health" 
-                         threshold="50" />
+                         threshold_value="50" />
           <GetGameStatus name="CheckAmmo" 
                          token_key="ammo_remaining" 
-                         threshold="50" />
+                         threshold_value="50" />
         
           <SetNavMode name="SetTrackPatrolNavMode" mode="PATROL" />
           <SendGoal name="SendTrackPatrolNavGoal" mode="nav_mode" />

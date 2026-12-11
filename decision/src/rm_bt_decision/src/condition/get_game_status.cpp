@@ -1,6 +1,5 @@
 #include "behaviortree_cpp_v3/bt_factory.h"
-#include "rm_bt_interfaces/msg/robot_status.hpp"
-#include "rm_bt_decision/condition/get_game_status.hpp"  
+#include "rm_bt_decision/condition/get_game_status.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -28,10 +27,17 @@ bool isKnownKey(const std::string &key) {
 }
 
 bool readValueFromBlackboard(const BT::Blackboard::Ptr &bb, const std::string &key, double &out){
-  if(tryScalar<int>(bb, key, out)) return true;
-  if(tryScalar<int32_t>(bb, key, out)) return true;
-
-  return false;
+  // Blackboard schema: health is float; the other supported keys are int.
+  if (key == "health") {
+    float value = 0.0f;
+    if (!bb->get<float>(key, value)) return false;
+    out = value;
+  } else {
+    int value = 0;
+    if (!bb->get<int>(key, value)) return false;
+    out = value;
+  }
+  return true;
 }
 }  // namespace
 
@@ -95,6 +101,4 @@ BT::NodeStatus GetGameStatus::tick() {
 
 }  // namespace rm_bt_decision
 
-BT_REGISTER_NODES(factory) {
-  factory.registerNodeType<rm_bt_decision::GetGameStatus>("GetGameStatus");
-} 
+// Registered directly by BTManager; no plugin entry point in this executable.

@@ -1,3 +1,4 @@
+#include "rm_bt_decision/utils/log.hpp"
 #include "rm_bt_decision/condition/change_stance_condition.hpp"
 #include <algorithm>
 #include <cctype>
